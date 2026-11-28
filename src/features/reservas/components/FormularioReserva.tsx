@@ -90,7 +90,7 @@ export default function FormularioReserva({ reserva }: Props) {
       {!barbero || !servicio ? (
         <TextoInfo>
           <IconoEnLinea nombre="warning-outline" color={colors.textSecondary} />{" "}
-          Selecciona primero un profesional y un servicio.
+          Elige profesional y servicio para ver horas
         </TextoInfo>
       ) : empresa && !horarioDelDia(empresa, dia.fechaFull) ? (
         <TextoInfo>El negocio no atiende este día. Elige otra fecha.</TextoInfo>

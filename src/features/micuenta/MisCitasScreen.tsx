@@ -13,9 +13,10 @@ import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
 import { EstadoCita } from "@/types";
 import { avisar, confirmar } from "@/utils/dialogos";
-import { fechaHoraCita, fechaLarga, hoyColombiaISO } from "@/utils/fechas";
+import { fechaHoraCita, fechaLarga } from "@/utils/fechas";
 import { formatearPesos } from "@/utils/formato";
 import ReprogramarCitaModal from "./components/ReprogramarCitaModal";
+import { useConfirmarCerrarSesion } from "../panel/useSalirDelPanel";
 import { useAvisarError } from "../sesion/useAvisarError";
 import { cancelarMiCita, CitaCliente, listarMisCitas } from "./api";
 import { useClienteConSesion } from "./useClienteConSesion";
@@ -48,7 +49,8 @@ export default function MisCitasScreen() {
 
 function MisCitas({ token }: { token: string }) {
   const { colors } = useAppTheme();
-  const { back, canGoBack, replace } = useRouter();
+  const { back, canGoBack, replace, push } = useRouter();
+  const salir = useConfirmarCerrarSesion();
   const avisarError = useAvisarError();
   // Cita abierta desde una notificación: se muestra resaltada
   const { citaId } = useLocalSearchParams<{ citaId?: string }>();
@@ -138,13 +140,20 @@ ${fechaLarga(c.fecha)} · ${c.hora}`,
   };
 
   // Próximas: confirmadas de hoy en adelante, de la más cercana a la más lejana
-  const hoy = hoyColombiaISO();
+  // Una cita confirmada cuya fecha y hora ya pasaron se muestra como finalizada (solo visual)
+  const ahora = new Date();
+  const yaPaso = (c: CitaCliente) => fechaHoraCita(c.fecha, c.hora) <= ahora;
   const proximas = (citas ?? [])
-    .filter((c) => c.estado === "CONFIRMADA" && c.fecha >= hoy)
+    .filter((c) => c.estado === "CONFIRMADA" && !yaPaso(c))
     .reverse();
   const anteriores = (citas ?? []).filter((c) => !proximas.includes(c));
 
-  const tarjeta = (c: CitaCliente) => (
+  const tarjeta = (c: CitaCliente) => {
+    const finalizada = c.estado === "CONFIRMADA" && yaPaso(c);
+    const estado = finalizada
+      ? { texto: "FINALIZADA", color: COLORES.neutro }
+      : ESTADOS[c.estado];
+    return (
     <View
       key={c.id}
       style={[
@@ -155,7 +164,7 @@ ${fechaLarga(c.fecha)} · ${c.hora}`,
     >
       <View style={styles.encabezado}>
         <Text style={[styles.negocio, { color: colors.textPrimary }]}>{c.negocio}</Text>
-        <Insignia texto={ESTADOS[c.estado].texto} color={ESTADOS[c.estado].color} />
+        <Insignia texto={estado.texto} color={estado.color} />
       </View>
       <Text style={[styles.detalle, { color: colors.primaryText }]}>
         {fechaLarga(c.fecha)} · {c.hora}
@@ -223,11 +232,19 @@ ${fechaLarga(c.fecha)} · ${c.hora}`,
           </View>
         )
       ) : null}
+      <Boton
+        titulo="RESERVAR DE NUEVO"
+        ayuda={`Abre ${c.negocio} para reservar otra cita`}
+        variante="secundario"
+        onPress={() => push({ pathname: "/cliente", params: { codigo: c.codigoAcceso } })}
+        style={styles.cancelar}
+      />
     </View>
-  );
+    );
+  };
 
   return (
-    <Pantalla cabecera={{ onVolver: volver }}>
+    <Pantalla cabecera={{ onVolver: volver, onSalir: salir }}>
       {reprogramando ? (
         <ReprogramarCitaModal
           cita={reprogramando}

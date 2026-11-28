@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     width: 44,
     paddingHorizontal: 0,
   },
-  foto: { width: "100%", aspectRatio: 16 / 9 },
+  foto: { width: "100%", aspectRatio: 3 },
   cuerpo: { padding: 14, gap: 4 },
   nombre: { fontSize: 16, fontWeight: "bold" },
   categoria: { fontSize: 12, fontWeight: "600", marginBottom: 4 },
