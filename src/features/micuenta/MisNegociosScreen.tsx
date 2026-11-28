@@ -153,32 +153,6 @@ function MisNegocios({ token, nombre }: { token: string; nombre: string }) {
           style={styles.botonCitas}
         />
 
-        <TituloSeccion>AGREGAR UN NEGOCIO</TituloSeccion>
-        <CampoTexto
-          etiqueta="Código del negocio"
-          error={errorCodigo}
-          ayuda="El código que te dio tu barbería o salón"
-          placeholder="ej: CENTRAL10"
-          autoCapitalize="characters"
-          autoCorrect={false}
-          autoComplete="off"
-          maxLength={10}
-          value={codigo}
-          onChangeText={(t) => {
-            setCodigo(t);
-            setErrorCodigo(null);
-          }}
-          onSubmitEditing={agregar}
-          estiloTexto={styles.campoCodigo}
-          centrado
-        />
-        <Boton
-          titulo={guardando ? "AGREGANDO…" : "AGREGAR"}
-          ayuda="Guarda el negocio en tu lista para reservar desde aquí"
-          deshabilitado={guardando}
-          onPress={agregar}
-        />
-
         <TituloSeccion>MIS NEGOCIOS</TituloSeccion>
         {negocios === null ? (
           errorCarga ? (
@@ -199,7 +173,7 @@ function MisNegocios({ token, nombre }: { token: string; nombre: string }) {
           )
         ) : negocios.length === 0 ? (
           <Text style={[styles.vacio, { color: colors.textSecondary }]}>
-            Aún no tienes negocios guardados. Escribe arriba el código que te
+            Aún no tienes negocios guardados. Escribe abajo el código que te
             dio tu barbería para entrar a reservar siempre desde aquí.
           </Text>
         ) : (
@@ -264,10 +238,38 @@ function MisNegocios({ token, nombre }: { token: string; nombre: string }) {
                 etiqueta={`Quitar ${n.nombre}`}
                 ayuda="Lo quita de tu lista, pide confirmación"
                 onPress={() => quitar(n)}
+                style={styles.quitar}
               />
             </View>
           ))
         )}
+
+        <TituloSeccion>AGREGAR NEGOCIO POR CÓDIGO</TituloSeccion>
+        <CampoTexto
+          etiqueta="Código del negocio"
+          error={errorCodigo}
+          ayuda="El código que te dio tu barbería o salón"
+          placeholder="ej: CENTRAL10"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          autoComplete="off"
+          maxLength={10}
+          value={codigo}
+          onChangeText={(t) => {
+            setCodigo(t);
+            setErrorCodigo(null);
+          }}
+          onSubmitEditing={agregar}
+          estiloTexto={styles.campoCodigo}
+          centrado
+        />
+        <Boton
+          titulo={guardando ? "AGREGANDO…" : "AGREGAR"}
+          ayuda="Guarda el negocio en tu lista para reservar desde aquí"
+          variante="secundario"
+          deshabilitado={guardando}
+          onPress={agregar}
+        />
       </View>
     </Pantalla>
   );
@@ -292,6 +294,7 @@ const styles = StyleSheet.create({
   zonaAbrir: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   foto: { width: 56, height: 56, borderRadius: 8 },
   sinFoto: { borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  quitar: { marginLeft: 4, marginRight: 2 },
   textos: { flex: 1 },
   nombre: { fontSize: 15, fontWeight: "bold" },
   detalle: { fontSize: 12, marginTop: 2 },
