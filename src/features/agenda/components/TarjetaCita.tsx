@@ -50,6 +50,8 @@ export default function TarjetaCita({
   // "03:30 PM" -> "03:30" grande y "PM" pequeño debajo
   const [hora, ampm] = c.hora.split(" ");
   const nota = [styles.nota, { color: colors.textSecondary }];
+  const mostrarCompletar = c.estado === "CONFIRMADA" && puedeCompletar;
+  const mostrarCancelar = c.estado === "CONFIRMADA" && esAdmin;
 
   return (
     <View
@@ -73,10 +75,7 @@ export default function TarjetaCita({
 
         <View style={styles.datos}>
           <View style={styles.filaTitulo}>
-            <Text
-              style={[styles.cliente, { color: colors.textPrimary }]}
-              numberOfLines={1}
-            >
+            <Text style={[styles.cliente, { color: colors.textPrimary }]}>
               {c.cliente}
             </Text>
             <Insignia texto={estado.texto} color={estado.color} />
@@ -88,19 +87,6 @@ export default function TarjetaCita({
             ${formatearPesos(c.precio)}
           </Text>
         </View>
-
-        {/* Sin teléfono (el negocio no deja que este empleado lo vea) no hay ícono */}
-        {tieneWhatsApp ? (
-          <Tocable
-            onPress={() => abrirWhatsApp(c.telefono, c.indicativo)}
-            accessibilityRole="button"
-            accessibilityLabel={`Escribir por WhatsApp a ${c.cliente}`}
-            accessibilityHint="Abre WhatsApp con el número del cliente"
-            style={styles.whatsapp}
-          >
-            <Ionicons name="logo-whatsapp" size={28} color={COLORES.whatsapp} />
-          </Tocable>
-        ) : null}
       </View>
 
       {c.estado === "COMPLETADA" && c.completadaEn ? (
@@ -121,21 +107,48 @@ export default function TarjetaCita({
         </Text>
       ) : null}
 
-      {c.estado === "CONFIRMADA" && (puedeCompletar || esAdmin) ? (
-        <View style={styles.acciones}>
-          {puedeCompletar ? (
-            <BotonEstado
-              texto="Marcar completada"
-              color={COLORES.verde}
-              onPress={() => onCompletar(c)}
-            />
+      {mostrarCompletar || tieneWhatsApp || mostrarCancelar ? (
+        <View style={[styles.pie, { borderTopColor: colors.cardBorder }]}>
+          {mostrarCompletar ? (
+            <View style={styles.acciones}>
+              <BotonEstado
+                texto="Marcar completada"
+                color={COLORES.verde}
+                onPress={() => onCompletar(c)}
+              />
+            </View>
           ) : null}
-          {esAdmin ? (
-            <BotonEstado
-              texto="Cancelar cita"
-              color={COLORES.rojo}
-              onPress={() => onCancelar(c)}
-            />
+          {tieneWhatsApp || mostrarCancelar ? (
+            <View style={styles.accionesPie}>
+              {/* Sin teléfono (el negocio no deja que este empleado lo vea) no hay WhatsApp */}
+              {tieneWhatsApp ? (
+                <Tocable
+                  onPress={() => abrirWhatsApp(c.telefono, c.indicativo)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Escribir por WhatsApp a ${c.cliente}`}
+                  accessibilityHint="Abre WhatsApp con el número del cliente"
+                  style={styles.accionTexto}
+                >
+                  <Ionicons name="logo-whatsapp" size={22} color={COLORES.whatsapp} />
+                  <Text style={[styles.accionTextoLetra, { color: colors.textPrimary }]}>
+                    WhatsApp
+                  </Text>
+                </Tocable>
+              ) : null}
+              {mostrarCancelar ? (
+                <Tocable
+                  onPress={() => onCancelar(c)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancelar cita"
+                  accessibilityHint="Cambia el estado de esta cita"
+                  style={[styles.accionTexto, styles.accionCancelar]}
+                >
+                  <Text style={[styles.accionTextoLetra, { color: colors.peligroTexto }]}>
+                    Cancelar cita
+                  </Text>
+                </Tocable>
+              ) : null}
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -175,13 +188,34 @@ const styles = StyleSheet.create({
   hora: { fontSize: 22, fontWeight: "bold" },
   ampm: { fontSize: 12, fontWeight: "bold" },
   datos: { flex: 1, gap: 2 },
-  filaTitulo: { flexDirection: "row", alignItems: "center", gap: 8 },
+  filaTitulo: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 8,
+    rowGap: 2,
+  },
   cliente: { flexShrink: 1, fontSize: 15, fontWeight: "bold" },
   servicio: { fontSize: 13 },
   precio: { fontSize: 13, fontWeight: "bold" },
   nota: { fontSize: 12, marginTop: 8 },
   alerta: { fontWeight: "bold" },
-  acciones: { flexDirection: "row", gap: 10, marginTop: 4 },
+  pie: { borderTopWidth: 1, marginTop: 8, paddingTop: 4 },
+  acciones: { flexDirection: "row", gap: 10 },
+  accionesPie: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  accionTexto: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 4,
+  },
+  accionCancelar: { marginLeft: "auto" },
+  accionTextoLetra: { fontSize: 13, fontWeight: "bold" },
   zonaBoton: { flex: 1, minHeight: 44, justifyContent: "center" },
   botonEstado: {
     paddingVertical: 6,
@@ -191,5 +225,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   botonEstadoTexto: { fontWeight: "bold", fontSize: 12 },
-  whatsapp: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
 });

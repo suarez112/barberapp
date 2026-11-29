@@ -610,8 +610,9 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
               accessibilityHint="Si está activo, apareces como profesional al reservar y recibes citas"
               value={campos.atiendeClientes}
               onValueChange={cambiar("atiendeClientes")}
-              trackColor={{ true: colors.primary, false: colors.cardBorder }}
+              trackColor={{ true: colors.primary, false: colors.inputBorder }}
               thumbColor={COLORES.blanco}
+              {...({ activeThumbColor: COLORES.blanco } as any)}
             />
           </View>
         ) : null}
@@ -734,8 +735,9 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                 accessibilityHint="Si está activo, aparece al reservar y recibe citas"
                 value={campos.atiendeClientes}
                 onValueChange={cambiar("atiendeClientes")}
-                trackColor={{ true: colors.primary, false: colors.cardBorder }}
+                trackColor={{ true: colors.primary, false: colors.inputBorder }}
                 thumbColor={COLORES.blanco}
+                {...({ activeThumbColor: COLORES.blanco } as any)}
               />
             </View>
           </>
