@@ -78,7 +78,9 @@ export default function TarjetaCita({
             <Text style={[styles.cliente, { color: colors.textPrimary }]}>
               {c.cliente}
             </Text>
-            <Insignia texto={estado.texto} color={estado.color} />
+            <View style={styles.insigniaFija}>
+              <Insignia texto={estado.texto} color={estado.color} />
+            </View>
           </View>
           <Text style={[styles.servicio, { color: colors.textSecondary }]} numberOfLines={1}>
             {c.servicio}
@@ -190,12 +192,12 @@ const styles = StyleSheet.create({
   datos: { flex: 1, gap: 2 },
   filaTitulo: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: 8,
-    rowGap: 2,
+    alignItems: "flex-start",
+    gap: 8,
   },
-  cliente: { flexShrink: 1, fontSize: 15, fontWeight: "bold" },
+  // 1 px abajo para que una línea quede donde estaba cuando la insignia iba centrada
+  cliente: { flex: 1, marginTop: 1, fontSize: 15, fontWeight: "bold" },
+  insigniaFija: { flexShrink: 0 },
   servicio: { fontSize: 13 },
   precio: { fontSize: 13, fontWeight: "bold" },
   nota: { fontSize: 12, marginTop: 8 },
