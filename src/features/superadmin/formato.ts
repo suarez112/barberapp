@@ -1,29 +1,31 @@
-import { COLORES } from "../../theme/paleta";
 import { AccionActividad, EstadoNegocio, EstadoPqrs, FiltroEstado } from "./api";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
-// "2026-10-20" -> "20 oct 2026". Una fecha sin hora se lee tal cual (sin pasar por Date,
-// que la correría un día por la zona horaria); una con hora se muestra en hora de Colombia.
+// Partes de una fecha con hora, en hora de Colombia (reloj de 24 horas)
+const PARTES_BOGOTA = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "America/Bogota",
+});
+
+// Un solo formato en todo el panel: "10 nov 2026" y, con hora, "10 nov 2026 · 11:37".
+// Una fecha sin hora se lee tal cual (sin pasar por Date, que la correría un día por la zona
+// horaria); una con hora se muestra en hora de Colombia.
 export const formatearFecha = (valor: string | null | undefined, conHora = false) => {
   if (!valor) return "—";
   const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
-  if (soloFecha) return `${Number(soloFecha[3])} ${MESES[Number(soloFecha[2]) - 1]} ${soloFecha[1]}`;
+  if (soloFecha) return `${Number(soloFecha[3])} ${MESES[Number(soloFecha[2]) - 1]} ${soloFecha[1]}`;
   const fecha = new Date(valor);
   if (Number.isNaN(fecha.getTime())) return valor;
-  const dia = fecha.toLocaleDateString("es-CO", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "America/Bogota",
-  });
-  if (!conHora) return dia;
-  const hora = fecha.toLocaleTimeString("es-CO", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Bogota",
-  });
-  return `${dia}, ${hora}`;
+  const p = Object.fromEntries(PARTES_BOGOTA.formatToParts(fecha).map((x) => [x.type, x.value]));
+  const dia = `${Number(p.day)} ${MESES[Number(p.month) - 1]} ${p.year}`;
+  // Espacios que no parten la línea: la fecha nunca se corta en dos renglones
+  return (conHora ? `${dia} · ${p.hour}:${p.minute}` : dia).replace(/ /g, " ");
 };
 
 // "2026-09" -> "sep 26"
@@ -49,11 +51,14 @@ export const formatearPesosCorto = (n: number) => {
   return `$${n.toLocaleString("es-CO")}`;
 };
 
-export const ESTADOS_NEGOCIO: Record<EstadoNegocio, { texto: string; color: string }> = {
-  prueba: { texto: "EN PRUEBA", color: COLORES.azul },
-  activo: { texto: "ACTIVO", color: COLORES.verde },
-  vencido: { texto: "VENCIDO", color: COLORES.rojo },
-  suspendido: { texto: "SUSPENDIDO", color: COLORES.neutro },
+// Tono de una insignia de estado: el punto de color sale de colors.<tono>Texto (cambia con el tema)
+export type TonoEstado = "info" | "exito" | "peligro" | "aviso" | "apagado";
+
+export const ESTADOS_NEGOCIO: Record<EstadoNegocio, { texto: string; tono: TonoEstado }> = {
+  prueba: { texto: "En prueba", tono: "info" },
+  activo: { texto: "Activo", tono: "exito" },
+  vencido: { texto: "Vencido", tono: "peligro" },
+  suspendido: { texto: "Suspendido", tono: "apagado" },
 };
 
 export const FILTROS_ESTADO: { id: FiltroEstado | "todos"; label: string }[] = [
@@ -65,11 +70,11 @@ export const FILTROS_ESTADO: { id: FiltroEstado | "todos"; label: string }[] = [
   { id: "suspendido", label: "Suspendidos" },
 ];
 
-export const ESTADOS_PQRS: Record<EstadoPqrs, { texto: string; color: string }> = {
-  recibida: { texto: "RECIBIDA", color: COLORES.azul },
-  en_proceso: { texto: "EN PROCESO", color: COLORES.naranja },
-  resuelta: { texto: "RESUELTA", color: COLORES.verde },
-  cerrada: { texto: "CERRADA", color: COLORES.neutro },
+export const ESTADOS_PQRS: Record<EstadoPqrs, { texto: string; tono: TonoEstado }> = {
+  recibida: { texto: "Recibida", tono: "info" },
+  en_proceso: { texto: "En proceso", tono: "aviso" },
+  resuelta: { texto: "Resuelta", tono: "exito" },
+  cerrada: { texto: "Cerrada", tono: "apagado" },
 };
 
 export const FILTROS_PQRS: { id: EstadoPqrs | "todas"; label: string }[] = [
@@ -82,6 +87,7 @@ export const FILTROS_PQRS: { id: EstadoPqrs | "todas"; label: string }[] = [
 
 // Todas las acciones que el backend puede registrar en la actividad del superadmin
 // (superadmin.servicio, categorias.servicio, pagos.servicio y los comandos de desarrollador "cmd_*").
+// Las de pagos manuales y formas de pago son del flujo manual ya retirado: siguen en el historial.
 export const ACCIONES: Record<string, string> = {
   inicio_sesion: "Inicio de sesión",
   cerrar_sesion: "Cierre de sesión",
@@ -93,6 +99,10 @@ export const ACCIONES: Record<string, string> = {
   pago_aprobado: "Pago aprobado",
   crear_categoria: "Crear categoría",
   editar_categoria: "Editar categoría",
+  aprobar_pago_manual: "Aprobar pago manual",
+  rechazar_pago_manual: "Rechazar pago manual",
+  actualizar_formas_pago: "Actualizar formas de pago",
+  actualizar_qr_pago: "Actualizar QR de pago",
 };
 
 // Acciones de los comandos de desarrollador (el backend las guarda como "cmd_<accion>")
@@ -109,18 +119,38 @@ const ACCIONES_COMANDO: Record<string, string> = {
   cmd_simular_vencimiento: "Comando: simular vencimiento",
 };
 
-// Nombre legible de una acción. Una desconocida (o vacía) nunca muestra "undefined".
-export const nombreAccion = (accion: AccionActividad | null | undefined) => {
-  if (!accion) return "Acción desconocida";
-  if (Object.hasOwn(ACCIONES, accion)) return ACCIONES[accion];
-  if (Object.hasOwn(ACCIONES_COMANDO, accion)) return ACCIONES_COMANDO[accion];
-  return accion.startsWith("cmd_") ? "Comando del sistema" : "Acción desconocida";
+// "algo_nuevo" -> "Algo nuevo": respaldo legible para una clave que el panel aún no conoce
+const legible = (clave: string) => {
+  const texto = clave.replace(/[_:-]+/g, " ").trim();
+  return texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : "";
 };
 
-// Las acciones de comandos no se filtran desde el panel
+// Nombre legible de una acción. Una desconocida se escribe a partir de su clave (nunca "undefined").
+export const nombreAccion = (accion: AccionActividad | null | undefined) => {
+  if (!accion) return "Acción sin nombre";
+  if (Object.hasOwn(ACCIONES, accion)) return ACCIONES[accion];
+  if (Object.hasOwn(ACCIONES_COMANDO, accion)) return ACCIONES_COMANDO[accion];
+  if (accion.startsWith("cmd_")) return `Comando: ${legible(accion.slice(4)).toLowerCase()}`;
+  return legible(accion);
+};
+
+// Quién hizo la acción: el correo del superadmin o un actor del sistema ("pasarela:wompi",
+// "comando:dev:crear-superadmin", "sistema") escrito en palabras.
+export const nombreActor = (actor: string | null | undefined) => {
+  if (!actor) return "—";
+  if (actor === "sistema") return "Sistema";
+  const [tipo, ...resto] = actor.split(":");
+  const nombre = resto.join(":");
+  if (tipo === "pasarela") return nombre ? `Pasarela de pagos (${legible(nombre)})` : "Pasarela de pagos";
+  if (tipo === "comando") return nombre ? `Comando del sistema (${nombre})` : "Comando del sistema";
+  return actor;
+};
+
+// Filtros de la actividad: las acciones del panel y los comandos del sistema
 export const FILTROS_ACCION: { id: AccionActividad | "todas"; label: string }[] = [
   { id: "todas", label: "Todas" },
   ...Object.keys(ACCIONES).map((id) => ({ id, label: ACCIONES[id] })),
+  ...Object.keys(ACCIONES_COMANDO).map((id) => ({ id, label: ACCIONES_COMANDO[id] })),
 ];
 
 export const TIPOS_PQRS: Record<string, string> = {
@@ -130,22 +160,71 @@ export const TIPOS_PQRS: Record<string, string> = {
   sugerencia: "Sugerencia",
 };
 
-// Resumen corto del campo `detalle` de una acción (ej. "Días: 7")
+const PERIODOS: Record<string, string> = { mensual: "mensual", anual: "anual" };
+const ESTADOS_PQRS_TEXTO: Record<string, string> = {
+  recibida: "recibida",
+  en_proceso: "en proceso",
+  resuelta: "resuelta",
+  cerrada: "cerrada",
+};
+
+// "$60.000 · plan mensual · 2 profesionales" de un pago (aprobado o manual)
+const resumirPago = (d: Record<string, unknown>) => {
+  const partes: string[] = [];
+  if (typeof d.monto === "number") partes.push(formatearPesos(d.monto));
+  if (typeof d.periodo === "string") partes.push(`plan ${PERIODOS[d.periodo] ?? d.periodo}`);
+  if (typeof d.profesionales === "number") {
+    partes.push(`${d.profesionales} ${d.profesionales === 1 ? "profesional" : "profesionales"}`);
+  }
+  return partes.join(" · ");
+};
+
+// Resumen corto del campo `detalle` de una acción (ej. "7 días: hasta 10 nov 2026").
+// Una acción sin resumen propio devuelve "" (la tabla muestra "—").
 export const resumirDetalle = (accion: AccionActividad, detalle: Record<string, unknown> | null) => {
   if (!detalle) return "";
   switch (accion) {
     case "inicio_sesion":
       return detalle.ip ? `IP ${String(detalle.ip)}` : "";
-    case "extender_prueba":
-      return detalle.dias == null
-        ? ""
-        : `${String(detalle.dias)} día(s): hasta ${formatearFecha(String(detalle.finNuevo ?? ""))}`;
+    case "extender_prueba": {
+      if (typeof detalle.dias !== "number") return "";
+      const dias = `${detalle.dias} ${detalle.dias === 1 ? "día" : "días"}`;
+      return detalle.finNuevo ? `${dias}: hasta ${formatearFecha(String(detalle.finNuevo))}` : dias;
+    }
     case "activar_plan": {
-      const despues = detalle.despues as { planEquipo?: string; plan?: string } | undefined;
-      return [despues?.plan, despues?.planEquipo].filter(Boolean).join(" · ");
+      const despues = detalle.despues as { planEquipo?: string; plan?: string; fechaFin?: string } | undefined;
+      return [
+        despues?.planEquipo ? legible(despues.planEquipo) : "",
+        despues?.plan ? `plan ${PERIODOS[despues.plan] ?? despues.plan}` : "",
+        despues?.fechaFin ? `hasta ${formatearFecha(despues.fechaFin)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
     }
     case "responder_pqrs":
-      return `Estado: ${String(detalle.estadoNuevo ?? "")}`;
+      return typeof detalle.estadoNuevo === "string"
+        ? `Estado: ${ESTADOS_PQRS_TEXTO[detalle.estadoNuevo] ?? detalle.estadoNuevo}`
+        : "";
+    case "pago_aprobado":
+    case "aprobar_pago_manual":
+    case "rechazar_pago_manual":
+      return resumirPago(detalle);
+    case "editar_categoria": {
+      const antes = detalle.antes as { nombre?: string; activa?: boolean } | undefined;
+      const despues = detalle.despues as { nombre?: string; activa?: boolean } | undefined;
+      if (!antes || !despues) return "";
+      const cambios: string[] = [];
+      if (antes.nombre !== despues.nombre && despues.nombre) cambios.push(`Nombre: ${despues.nombre}`);
+      if (antes.activa !== despues.activa) cambios.push(despues.activa ? "Reactivada" : "Desactivada");
+      return cambios.join(" · ");
+    }
+    case "cmd_crear_superadmin":
+    case "cmd_reiniciar_superadmin":
+    case "cmd_restablecer_superadmin":
+    case "cmd_eliminar_superadmin":
+      return typeof detalle.correo === "string" ? `Cuenta: ${detalle.correo}` : "";
+    case "cmd_optimizar_fotos":
+      return typeof detalle.convertidas === "number" ? `${detalle.convertidas} fotos optimizadas` : "";
     default:
       return "";
   }

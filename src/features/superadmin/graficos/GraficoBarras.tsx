@@ -9,18 +9,30 @@ export type BarraDato = {
   valor: number;
   // Texto pequeño bajo la etiqueta (ej. "2 activos")
   detalle?: string;
+  // Solo cuando el color significa algo (ej. el estado del negocio); si no, el color del tema
   color?: string;
 };
 
-type Props = { datos: BarraDato[]; vacio?: string; formatoValor?: (valor: number) => string;
+type Props = {
+  datos: BarraDato[];
+  // Resumen para lectores de pantalla; se le agregan las etiquetas y los valores
+  descripcion: string;
+  vacio?: string;
+  formatoValor?: (valor: number) => string;
   anchoEtiqueta?: number;
 };
 
-// Barras horizontales dibujadas con Views: la etiqueta y el número van siempre escritos,
-// así que el color nunca es lo único que dice qué es cada barra.
-export default function GraficoBarras({ datos, vacio = "Aún no hay datos.", formatoValor = formatearNumero, anchoEtiqueta = 120 }: Props) {
+// Barras horizontales dibujadas con Views, todas del mismo color del tema salvo que el color
+// signifique algo. La etiqueta y el número van siempre escritos.
+export default function GraficoBarras({
+  datos,
+  descripcion,
+  vacio = "Aún no hay datos.",
+  formatoValor = formatearNumero,
+  anchoEtiqueta = 120,
+}: Props) {
   const { colors } = useAppTheme();
-  const { color } = useColoresGrafico();
+  const { paleta } = useColoresGrafico();
   const maximo = Math.max(1, ...datos.map((d) => d.valor));
 
   if (datos.length === 0 || datos.every((d) => d.valor === 0)) {
@@ -28,14 +40,15 @@ export default function GraficoBarras({ datos, vacio = "Aún no hay datos.", for
   }
 
   return (
-    <View style={styles.lista}>
+    <View
+      role="img"
+      aria-label={`${descripcion}. ${datos
+        .map((d) => `${d.etiqueta}: ${formatoValor(d.valor)}${d.detalle ? `, ${d.detalle}` : ""}`)
+        .join("; ")}.`}
+      style={styles.lista}
+    >
       {datos.map((d, i) => (
-        <View
-          key={`${d.etiqueta}-${i}`}
-          accessible
-          accessibilityLabel={`${d.etiqueta}: ${formatoValor(d.valor)}${d.detalle ? `, ${d.detalle}` : ""}`}
-          style={styles.fila}
-        >
+        <View key={`${d.etiqueta}-${i}`} style={styles.fila}>
           <View style={[styles.etiqueta, { width: anchoEtiqueta }]}>
             <Text numberOfLines={1} style={[styles.texto, { color: colors.textPrimary }]}>
               {d.etiqueta}
@@ -47,7 +60,7 @@ export default function GraficoBarras({ datos, vacio = "Aún no hay datos.", for
               <View
                 style={[
                   styles.barra,
-                  { width: `${(d.valor / maximo) * 100}%`, backgroundColor: d.color ?? color(i) },
+                  { width: `${(d.valor / maximo) * 100}%`, backgroundColor: d.color ?? paleta[0] },
                 ]}
               />
             ) : null}
@@ -69,6 +82,6 @@ const styles = StyleSheet.create({
   pista: { flex: 1, height: 14, justifyContent: "center" },
   // Barra fina con el extremo de los datos redondeado
   barra: { height: 12, minWidth: 3, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
-  valor: { minWidth: 44, fontSize: TAM_ETIQUETA, fontWeight: "600", textAlign: "right" },
+  valor: { minWidth: 44, fontSize: TAM_ETIQUETA, fontWeight: "600", textAlign: "right", fontVariant: ["tabular-nums"] },
   vacio: { fontSize: 13, paddingVertical: 24, textAlign: "center" },
 });

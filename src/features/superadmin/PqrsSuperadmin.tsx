@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Chips from "@/components/ui/Chips";
-import Insignia from "@/components/ui/Insignia";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { EstadoPqrs, listarPqrs, PqrsAdmin } from "./api";
 import Encabezado from "./components/Encabezado";
 import EstadoCarga from "./components/EstadoCarga";
+import InsigniaEstado from "./components/InsigniaEstado";
 import Paginacion from "./components/Paginacion";
 import Tabla, { Columna } from "./components/Tabla";
 import { ESTADOS_PQRS, FILTROS_PQRS, formatearFecha, TIPOS_PQRS } from "./formato";
@@ -17,16 +17,17 @@ const POR_PAGINA = 25;
 type Filtro = EstadoPqrs | "todas";
 
 // PQRS: lista de todas las solicitudes (las sin resolver primero) y su detalle
-export default function PqrsSuperadmin() {
+// estadoInicial: la lista ya filtrada (viene de "Requiere atención", en Inicio)
+export default function PqrsSuperadmin({ estadoInicial = null }: { estadoInicial?: EstadoPqrs | null }) {
   const [abierta, setAbierta] = useState<string | null>(null);
 
   if (abierta) return <DetallePqrs radicado={abierta} onVolver={() => setAbierta(null)} />;
-  return <ListaPqrs onAbrir={setAbierta} />;
+  return <ListaPqrs onAbrir={setAbierta} estadoInicial={estadoInicial} />;
 }
 
-function ListaPqrs({ onAbrir }: { onAbrir: (radicado: string) => void }) {
+function ListaPqrs({ onAbrir, estadoInicial }: { onAbrir: (radicado: string) => void; estadoInicial: EstadoPqrs | null }) {
   const { colors } = useAppTheme();
-  const [estado, setEstado] = useState<Filtro>("todas");
+  const [estado, setEstado] = useState<Filtro>(estadoInicial ?? "todas");
   const [pagina, setPagina] = useState(1);
 
   const { datos, cargando, error, recargar } = useCargar(
@@ -54,7 +55,7 @@ function ListaPqrs({ onAbrir }: { onAbrir: (radicado: string) => void }) {
       ancho: 1.8,
       render: (p) => (
         <View style={styles.insignia}>
-          <Insignia texto={ESTADOS_PQRS[p.estado].texto} color={ESTADOS_PQRS[p.estado].color} />
+          <InsigniaEstado {...ESTADOS_PQRS[p.estado]} />
         </View>
       ),
     },
@@ -82,6 +83,7 @@ function ListaPqrs({ onAbrir }: { onAbrir: (radicado: string) => void }) {
       clave: "fecha",
       titulo: "Recibida",
       ancho: 1.6,
+      minimo: 112,
       render: (p) => <Text style={[styles.texto, { color: colors.textSecondary }]}>{formatearFecha(p.creadaEn)}</Text>,
     },
   ];
@@ -102,6 +104,7 @@ function ListaPqrs({ onAbrir }: { onAbrir: (radicado: string) => void }) {
           {datos ? (
             <>
               <Tabla
+                titulo="PQRS"
                 columnas={columnas}
                 filas={datos.datos}
                 clave={(p) => p.radicado}

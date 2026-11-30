@@ -1,6 +1,9 @@
 import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import CampoTexto from "@/components/ui/CampoTexto";
 import Selector from "@/components/ui/Selector";
+import Tocable from "@/components/ui/Tocable";
+import { useAppTheme } from "@/theme/ThemeProvider";
 import { confirmar, avisar } from "@/utils/dialogos";
 import {
   activarPlan,
@@ -10,7 +13,10 @@ import {
   reactivarNegocio,
   suspenderNegocio,
 } from "../api";
+import { usePlanes } from "../../planes/usePlanes";
+import { formatearFecha, formatearPesos } from "../formato";
 import { useSuperadmin } from "../SuperadminContext";
+import { calcularVistaPreviaPlan } from "../vistaPreviaPlan";
 import ModalAccion from "./ModalAccion";
 
 export type TipoAccion = "plan" | "prueba" | "suspender" | "reactivar";
@@ -30,12 +36,26 @@ const PERIODOS = [
 
 const MOTIVO_MAX = 300;
 
+// Atajos de "Extender prueba": rellenan "Días a sumar" (el campo sigue editable)
+const DIAS_RAPIDOS = [7, 15, 30];
+
+// Ejemplo del motivo según la acción
+const EJEMPLO_MOTIVO: Record<TipoAccion, string> = {
+  plan: "ej: renovación acordada con el negocio",
+  prueba: "ej: necesita más días para configurar su equipo",
+  suspender: "ej: uso indebido reportado por clientes",
+  reactivar: "ej: se resolvió el problema que causó la suspensión",
+};
+
 type Errores = { dias?: string; motivo?: string };
 
 // Ventana de una acción sobre un negocio: Activar plan, Extender prueba, Suspender o Reactivar.
 // Suspender y Reactivar piden el motivo (obligatorio) y una confirmación final.
 export default function AccionNegocioModal({ tipo, negocio, onCerrar, onHecho }: Props) {
   const { token, avisarError } = useSuperadmin();
+  const { colors } = useAppTheme();
+  // Precios públicos de los planes: con ellos se muestra el resultado antes de confirmar
+  const { planes } = usePlanes();
   const [periodo, setPeriodo] = useState<Periodo>(negocio.plan ?? "mensual");
   const [dias, setDias] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -94,6 +114,8 @@ export default function AccionNegocioModal({ tipo, negocio, onCerrar, onHecho }:
     }
   };
 
+  const vista = tipo === "plan" && planes ? calcularVistaPreviaPlan(negocio, periodo, planes) : null;
+
   const textos = {
     plan: {
       titulo: "Activar plan",
@@ -135,7 +157,55 @@ export default function AccionNegocioModal({ tipo, negocio, onCerrar, onHecho }:
       {tipo === "plan" ? (
         <>
           <Selector opciones={PERIODOS} valor={periodo} onCambiar={setPeriodo} />
+          {vista ? (
+            <View
+              accessible
+              accessibilityLabel={`Resultado: plan ${vista.nivel} ${periodo}, ${formatearPesos(vista.precio)}, vence el ${formatearFecha(vista.fin)}. Es una estimación.`}
+              style={[styles.resumen, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder }]}
+            >
+              <View style={styles.resumenFila}>
+                <Text style={[styles.resumenDato, { color: colors.textSecondary }]}>Precio ({periodo})</Text>
+                <Text style={[styles.resumenValor, { color: colors.textPrimary }]}>{formatearPesos(vista.precio)}</Text>
+              </View>
+              <View style={styles.resumenFila}>
+                <Text style={[styles.resumenDato, { color: colors.textSecondary }]}>Nueva fecha de fin</Text>
+                <Text style={[styles.resumenValor, { color: colors.textPrimary }]}>{formatearFecha(vista.fin)}</Text>
+              </View>
+              <Text style={[styles.resumenNota, { color: colors.textSecondary }]}>
+                Nivel {vista.nivel} según los profesionales de hoy. Lo confirma el servidor al activar.
+              </Text>
+            </View>
+          ) : null}
         </>
+      ) : null}
+      {tipo === "prueba" ? (
+        <View style={styles.rapidos}>
+          {DIAS_RAPIDOS.map((n) => {
+            const elegido = dias === String(n);
+            return (
+              <Tocable
+                key={n}
+                accessibilityRole="button"
+                accessibilityLabel={`Sumar ${n} días`}
+                accessibilityHint="Escribe ese número en Días a sumar"
+                accessibilityState={{ selected: elegido }}
+                onPress={() => {
+                  setDias(String(n));
+                  setErrores((p) => ({ ...p, dias: undefined }));
+                }}
+                style={[
+                  styles.rapido,
+                  {
+                    borderColor: elegido ? colors.primary : colors.inputBorder,
+                    backgroundColor: elegido ? colors.activoBg : colors.inputBg,
+                  },
+                ]}
+              >
+                <Text style={[styles.textoRapido, { color: colors.textPrimary }]}>+{n}</Text>
+              </Tocable>
+            );
+          })}
+        </View>
       ) : null}
       {tipo === "prueba" ? (
         <CampoTexto
@@ -156,7 +226,7 @@ export default function AccionNegocioModal({ tipo, negocio, onCerrar, onHecho }:
         etiqueta={motivoObligatorio ? "Motivo" : "Motivo (opcional)"}
         obligatorio={motivoObligatorio}
         ayuda="Queda guardado en el registro de actividad"
-        placeholder="ej: pago confirmado por transferencia"
+        placeholder={EJEMPLO_MOTIVO[tipo]}
         value={motivo}
         onChangeText={(t) => {
           setMotivo(t.slice(0, MOTIVO_MAX));
@@ -169,3 +239,14 @@ export default function AccionNegocioModal({ tipo, negocio, onCerrar, onHecho }:
     </ModalAccion>
   );
 }
+
+const styles = StyleSheet.create({
+  resumen: { borderWidth: 1, borderRadius: 10, padding: 12, marginTop: 12, gap: 6 },
+  resumenFila: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  resumenDato: { fontSize: 14 },
+  resumenValor: { fontSize: 14, fontWeight: "bold", fontVariant: ["tabular-nums"] },
+  resumenNota: { fontSize: 12, lineHeight: 17 },
+  rapidos: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  rapido: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, borderWidth: 1, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  textoRapido: { fontSize: 15, fontWeight: "bold" },
+});

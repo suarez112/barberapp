@@ -1,76 +1,81 @@
-import { Ionicons } from "@expo/vector-icons";
-import { ComponentProps } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { COLORES, textoSobre } from "@/theme/paleta";
-import { useAppTheme } from "@/theme/ThemeProvider";
-import { obtenerResumen, ResumenPlataforma } from "./api";
+import { StyleSheet, View } from "react-native";
+import { EstadoPqrs, listarPqrs, obtenerEstadisticas, obtenerIngresos, obtenerResumen, ResumenPlataforma } from "./api";
 import Encabezado from "./components/Encabezado";
 import EstadoCarga from "./components/EstadoCarga";
+import FranjaCifras, { Cifra } from "./components/FranjaCifras";
+import RequiereAtencion from "./components/RequiereAtencion";
 import EstadisticasSuperadmin from "./EstadisticasSuperadmin";
 import { formatearNumero } from "./formato";
 import IngresosSuperadmin from "./IngresosSuperadmin";
 import { useCargar } from "./useCargar";
 
-type Tarjeta = {
-  clave: string;
-  titulo: string;
-  icono: ComponentProps<typeof Ionicons>["name"];
-  color: string;
-  valor: (d: ResumenPlataforma) => number;
-};
-
-const TARJETAS: Tarjeta[] = [
-  { clave: "total", titulo: "Total de negocios", icono: "storefront-outline", color: COLORES.azul, valor: (d) => d.totalNegocios },
-  { clave: "prueba", titulo: "En prueba", icono: "hourglass-outline", color: COLORES.azul, valor: (d) => d.enPrueba },
-  { clave: "activos", titulo: "Activos", icono: "checkmark-circle-outline", color: COLORES.verde, valor: (d) => d.activos },
-  { clave: "vencidos", titulo: "Vencidos", icono: "alert-circle-outline", color: COLORES.rojo, valor: (d) => d.vencidos },
-  { clave: "suspendidos", titulo: "Suspendidos", icono: "pause-circle-outline", color: COLORES.neutro, valor: (d) => d.suspendidos },
-  { clave: "nuevos", titulo: "Nuevos este mes", icono: "sparkles-outline", color: COLORES.verde, valor: (d) => d.nuevosEsteMes },
-  { clave: "porVencer", titulo: "Por vencer en 7 días", icono: "time-outline", color: COLORES.naranja, valor: (d) => d.porVencerEn7Dias },
-  { clave: "citas", titulo: "Citas de hoy", icono: "calendar-outline", color: COLORES.azul, valor: (d) => d.citasHoy },
+// Color solo en las cifras que piden una acción, y solo si no son cero
+const CIFRAS: { clave: string; titulo: string; valor: (d: ResumenPlataforma) => number; tono?: Cifra["tono"] }[] = [
+  { clave: "total", titulo: "Total de negocios", valor: (d) => d.totalNegocios },
+  { clave: "prueba", titulo: "En prueba", valor: (d) => d.enPrueba },
+  { clave: "activos", titulo: "Activos", valor: (d) => d.activos },
+  { clave: "vencidos", titulo: "Vencidos", valor: (d) => d.vencidos, tono: "peligro" },
+  { clave: "porVencer", titulo: "Por vencer en 7 días", valor: (d) => d.porVencerEn7Dias, tono: "aviso" },
+  { clave: "suspendidos", titulo: "Suspendidos", valor: (d) => d.suspendidos },
+  { clave: "nuevos", titulo: "Nuevos este mes", valor: (d) => d.nuevosEsteMes },
+  { clave: "citas", titulo: "Citas de hoy", valor: (d) => d.citasHoy },
 ];
 
-type Props = { onVerNegocio: (id: string) => void };
+type Props = {
+  onVerNegocio: (id: string) => void;
+  onVerPorVencer: () => void;
+  onVerPqrs: (estado: EstadoPqrs) => void;
+};
 
-// Inicio: los contadores de toda la plataforma y, debajo, sus gráficos
-export default function InicioSuperadmin({ onVerNegocio }: Props) {
-  const { colors } = useAppTheme();
-  const { datos, cargando, error, recargar } = useCargar(obtenerResumen, "resumen");
+// Inicio: primero lo que requiere atención, después las cifras, los ingresos y los gráficos
+export default function InicioSuperadmin({ onVerNegocio, onVerPorVencer, onVerPqrs }: Props) {
+  const resumen = useCargar(obtenerResumen, "resumen");
+  const estadisticas = useCargar(obtenerEstadisticas, "estadisticas");
+  const ingresos = useCargar(obtenerIngresos, "ingresos");
+  // Solo los totales: una fila por estado basta para saber cuántas hay
+  const pqrs = useCargar(
+    (token, signal) =>
+      Promise.all([
+        listarPqrs(token, { estado: "recibida", pagina: 1, limite: 1 }, signal),
+        listarPqrs(token, { estado: "en_proceso", pagina: 1, limite: 1 }, signal),
+      ]).then(([recibidas, enProceso]) => ({ recibidas: recibidas.total, enProceso: enProceso.total })),
+    "pqrs-sin-resolver",
+  );
 
   return (
     <View>
       <Encabezado titulo="Inicio" subtitulo="Resumen de todos los negocios de la plataforma" />
-      <EstadoCarga cargando={cargando} error={error} hayDatos={datos !== null} onReintentar={recargar}>
-        {datos ? (
-          <View style={styles.rejilla}>
-            {TARJETAS.map((t) => (
-              <View
-                key={t.clave}
-                accessible
-                accessibilityLabel={`${t.titulo}: ${formatearNumero(t.valor(datos))}`}
-                style={[styles.tarjeta, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}
-              >
-                <View style={[styles.icono, { backgroundColor: t.color }]}>
-                  <Ionicons name={t.icono} size={22} color={textoSobre(t.color)} />
-                </View>
-                <Text style={[styles.valor, { color: colors.textPrimary }]}>{formatearNumero(t.valor(datos))}</Text>
-                <Text style={[styles.titulo, { color: colors.textSecondary }]}>{t.titulo}</Text>
-              </View>
-            ))}
-          </View>
+      <RequiereAtencion
+        vencen={estadisticas.datos?.vencenEn7Dias ?? null}
+        pqrs={pqrs.datos}
+        cargos={ingresos.datos?.cargosProporcionalesDelMes ?? null}
+        onVerNegocio={onVerNegocio}
+        onVerPorVencer={onVerPorVencer}
+        onVerPqrs={onVerPqrs}
+      />
+      <EstadoCarga
+        cargando={resumen.cargando}
+        error={resumen.error}
+        hayDatos={resumen.datos !== null}
+        onReintentar={resumen.recargar}
+      >
+        {resumen.datos ? (
+          <FranjaCifras
+            cifras={CIFRAS.map((c) => {
+              const valor = c.valor(resumen.datos!);
+              return { clave: c.clave, titulo: c.titulo, valor: formatearNumero(valor), tono: valor > 0 ? c.tono : undefined };
+            })}
+          />
         ) : null}
       </EstadoCarga>
-      {/* Lo importante arriba: ingresos y negocios por profesionales; después el resto */}
-      <IngresosSuperadmin />
-      <EstadisticasSuperadmin onVerNegocio={onVerNegocio} />
+      <View style={styles.seccion}>
+        <IngresosSuperadmin carga={ingresos} />
+      </View>
+      <EstadisticasSuperadmin carga={estadisticas} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  rejilla: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
-  tarjeta: { flexGrow: 1, flexBasis: 220, borderWidth: 1, borderRadius: 12, padding: 20 },
-  icono: { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  valor: { fontSize: 34, fontWeight: "bold", marginTop: 14 },
-  titulo: { fontSize: 14, marginTop: 2 },
+  seccion: { marginTop: 8 },
 });

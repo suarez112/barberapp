@@ -1,6 +1,7 @@
-import { ReactNode } from "react";
+import { ComponentRef, ReactNode, useRef } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
+import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
 
@@ -29,8 +30,19 @@ export default function ModalAccion({
   children,
 }: Props) {
   const { colors } = useAppTheme();
+  // Al abrir, el foco va al primer campo (no al fondo "Cerrar ventana"); sin campos, al título.
+  // Escape y la vuelta del foco al botón que la abrió las maneja el Modal: no cambian.
+  const refCampos = useRef<ComponentRef<typeof View>>(null);
+  const refTitulo = useFocoAlAbrir(true, refCampos);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={enviando ? undefined : onCerrar}>
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={enviando ? undefined : onCerrar}
+      // En la web el Modal es el elemento con role="dialog": su nombre accesible es el título
+      aria-label={titulo}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Cerrar ventana"
@@ -42,13 +54,13 @@ export default function ModalAccion({
       <View pointerEvents="box-none" style={styles.centro}>
         <View style={[styles.tarjeta, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
           <ScrollView keyboardShouldPersistTaps="handled">
-            <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
+            <Text ref={refTitulo} accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
               {titulo}
             </Text>
             {descripcion ? (
               <Text style={[styles.descripcion, { color: colors.textSecondary }]}>{descripcion}</Text>
             ) : null}
-            {children}
+            <View ref={refCampos}>{children}</View>
             <Boton
               titulo={enviando ? "ENVIANDO..." : textoConfirmar}
               ayuda={ayudaConfirmar}

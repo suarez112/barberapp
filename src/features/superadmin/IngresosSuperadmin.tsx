@@ -2,22 +2,25 @@ import { StyleSheet, Text, View } from "react-native";
 import Insignia from "@/components/ui/Insignia";
 import { COLORES } from "@/theme/paleta";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { CifrasIngreso, IngresosPlataforma, obtenerIngresos } from "./api";
+import { CifrasIngreso, IngresosPlataforma } from "./api";
 import EstadoCarga from "./components/EstadoCarga";
+import FranjaCifras from "./components/FranjaCifras";
 import { formatearMes, formatearNumero, formatearPesos } from "./formato";
-import GraficoBarras from "./graficos/GraficoBarras";
+import GraficoBarras, { BarraDato } from "./graficos/GraficoBarras";
 import { useColoresGrafico } from "./graficos/colores";
 import GraficoColumnas from "./graficos/GraficoColumnas";
 import Leyenda from "./graficos/Leyenda";
 import TarjetaGrafico from "./graficos/TarjetaGrafico";
-import { useCargar } from "./useCargar";
+import { Carga } from "./useCargar";
+
+// Con menos años que esto, "Ingresos por año" se muestra como cifras y no como gráfica
+const ANIOS_PARA_GRAFICA = 3;
 
 // Ingresos estimados del Inicio: todo sale de GET /superadmin/ingresos.
 // Son la suma del precio en cada activación y cargo proporcional pagado, no pagos reales:
-// por eso todo lleva la etiqueta "Estimado".
-export default function IngresosSuperadmin() {
-  const { datos, cargando, error, recargar } = useCargar(obtenerIngresos, "ingresos");
-
+// por eso la sección lleva UNA vez la etiqueta "Estimado" con su nota.
+export default function IngresosSuperadmin({ carga }: { carga: Carga<IngresosPlataforma> }) {
+  const { datos, cargando, error, recargar } = carga;
   return (
     <EstadoCarga cargando={cargando} error={error} hayDatos={datos !== null} onReintentar={recargar}>
       {datos ? <Graficos i={datos} /> : null}
@@ -31,10 +34,6 @@ const movimientos = (c: CifrasIngreso) => {
   return `${a} · ${p}`;
 };
 
-// "Bruto $X · Comisión $Y · Neto $Z" de una fila de la tabla
-const resumenFila = (c: CifrasIngreso) =>
-  `Bruto ${formatearPesos(c.bruto)} · Comisión ${formatearPesos(c.comisionPasarela)} · Neto ${formatearPesos(c.neto)}`;
-
 const sumar = (filas: CifrasIngreso[]) =>
   filas.reduce(
     (t, f) => ({
@@ -45,11 +44,43 @@ const sumar = (filas: CifrasIngreso[]) =>
     { bruto: 0, comisionPasarela: 0, neto: 0 },
   );
 
+const profesionales = (n: number) => `${n} ${n === 1 ? "profesional" : "profesionales"}`;
+
+// Grupos de 1 a 10 profesionales. Los ceros del final se juntan en una sola barra
+// ("4 a 10 profesionales: 0"); los grupos con datos y los ceros intermedios se conservan.
+const barrasPorProfesionales = (grupos: IngresosPlataforma["negociosPorProfesionales"]): BarraDato[] => {
+  let ultimoConDatos = -1;
+  grupos.forEach((g, n) => {
+    if (g.negocios > 0) ultimoConDatos = n;
+  });
+  const cola = grupos.slice(ultimoConDatos + 1);
+  const visibles = cola.length > 1 ? grupos.slice(0, ultimoConDatos + 1) : grupos;
+  const barras: BarraDato[] = visibles.map((g) => ({
+    etiqueta: profesionales(g.profesionales),
+    valor: g.negocios,
+    detalle: `${formatearNumero(g.activos)} ${g.activos === 1 ? "activo" : "activos"} · deja ${formatearPesos(g.ingresoMensual.bruto)} al mes`,
+  }));
+  if (cola.length > 1) {
+    barras.push({
+      etiqueta: `${cola[0].profesionales} a ${profesionales(cola[cola.length - 1].profesionales)}`,
+      valor: 0,
+    });
+  }
+  return barras;
+};
+
 function Graficos({ i }: { i: IngresosPlataforma }) {
   const { colors } = useAppTheme();
-  const { paleta, color } = useColoresGrafico();
-  const leyendaColumnas = <Leyenda items={[{ nombre: "Ingreso bruto", color: paleta[0] }, { nombre: "Mayor ingreso", color: paleta[5] }]} />;
-  const estimado = i.estimado ? <Insignia texto="ESTIMADO" color={COLORES.neutro} suave /> : null;
+  const { paleta } = useColoresGrafico();
+  // El color de la columna destacada sí significa algo: lo explica esta leyenda
+  const leyendaColumnas = (
+    <Leyenda
+      items={[
+        { nombre: "Ingreso bruto", color: paleta[0] },
+        { nombre: "Mayor ingreso", color: paleta[5] },
+      ]}
+    />
+  );
 
   const meses = i.porMes.map((m) => ({
     etiqueta: formatearMes(m.mes),
@@ -62,36 +93,14 @@ function Graficos({ i }: { i: IngresosPlataforma }) {
     destacada: a.anio === i.mejorAnio?.anio,
   }));
   const totalMeses = sumar(i.porMes);
-  const porProfesionales = i.negociosPorProfesionales.map((g, n) => ({
-    etiqueta: `${g.profesionales} ${g.profesionales === 1 ? "profesional" : "profesionales"}`,
-    valor: g.negocios,
-    color: color(n),
-    detalle: `${formatearNumero(g.activos)} ${g.activos === 1 ? "activo" : "activos"} · deja ${formatearPesos(g.ingresoMensual.bruto)} al mes`,
-  }));
   const ingresoGrupos = i.negociosPorProfesionales.reduce((t, g) => t + g.ingresoMensual.bruto, 0);
   const { mensual, anual } = i.mensualVsAnual;
   const cargos = i.cargosProporcionalesDelMes;
 
-  // Una cifra grande con su etiqueta y la insignia "Estimado"
-  const cifra = (titulo: string, valor: string, detalle?: string) => (
-    <View
-      accessible
-      accessibilityLabel={`${titulo}: ${valor}${detalle ? `, ${detalle}` : ""}, estimado`}
-      style={[styles.cifra, { borderColor: colors.cardBorder, backgroundColor: colors.cardBg }]}
-    >
-      <View style={styles.cifraCabecera}>
-        <Text style={[styles.cifraTitulo, { color: colors.textSecondary }]}>{titulo}</Text>
-        {estimado}
-      </View>
-      <Text style={[styles.cifraValor, { color: colors.textPrimary }]}>{valor}</Text>
-      {detalle ? <Text style={[styles.cifraDetalle, { color: colors.textSecondary }]}>{detalle}</Text> : null}
-    </View>
-  );
-
   const mejor = (titulo: string, valor: string, detalle: string) => (
     <View
       accessible
-      accessibilityLabel={`${titulo}: ${valor}, ${detalle}, estimado`}
+      accessibilityLabel={`${titulo}: ${valor}, ${detalle}`}
       style={[styles.mejor, { borderColor: colors.cardBorder }]}
     >
       <Text style={[styles.mejorTitulo, { color: colors.textSecondary }]}>★ {titulo}</Text>
@@ -100,49 +109,58 @@ function Graficos({ i }: { i: IngresosPlataforma }) {
     </View>
   );
 
-  const pie = (
-    <Text style={[styles.pie, { color: colors.textSecondary }]}>
-      {i.nota} Moneda: {i.moneda}.
-    </Text>
-  );
-
   return (
     <View style={styles.rejilla}>
-      <View style={styles.cifras}>
-        {cifra("Ingreso bruto", formatearPesos(i.bruto), `${movimientos(i)} en todo el historial`)}
-        {cifra("Comisión de la pasarela", formatearPesos(i.comisionPasarela), "2,65 % + $700 por transacción, más IVA")}
-        {cifra("Ingreso neto", formatearPesos(i.neto), "Bruto menos la comisión")}
+      <View style={styles.cabecera}>
+        <View style={styles.cabeceraFila}>
+          <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
+            Ingresos
+          </Text>
+          {i.estimado ? <Insignia texto="ESTIMADO" color={COLORES.neutro} suave /> : null}
+        </View>
+        <Text style={[styles.nota, { color: colors.textSecondary }]}>
+          {i.nota} Moneda: {i.moneda}.
+        </Text>
+      </View>
+
+      <View style={styles.ancho}>
+        <FranjaCifras
+          anchoMinimo={240}
+          cifras={[
+            { clave: "bruto", titulo: "Ingreso bruto", valor: formatearPesos(i.bruto), detalle: `${movimientos(i)} en todo el historial` },
+            {
+              clave: "comision",
+              titulo: "Comisión de la pasarela",
+              valor: formatearPesos(i.comisionPasarela),
+              detalle: "2,65 % + $700 por transacción, más IVA",
+            },
+            { clave: "neto", titulo: "Ingreso neto", valor: formatearPesos(i.neto), detalle: "Bruto menos la comisión" },
+          ]}
+        />
       </View>
 
       <TarjetaGrafico
         ancha
         titulo="Negocios por número de profesionales"
         subtitulo={`Cuántos negocios hay de 1 a 10 profesionales cobrados y cuánto deja cada grupo · ${formatearPesos(ingresoGrupos)} al mes en total`}
-        filas={porProfesionales.map((b) => [b.etiqueta, `${formatearNumero(b.valor)} (${b.detalle})`])}
       >
-        <View style={styles.estimadoArriba}>{estimado}</View>
-        <GraficoBarras datos={porProfesionales} vacio="Aún no hay negocios." anchoEtiqueta={230} />
+        <GraficoBarras
+          datos={barrasPorProfesionales(i.negociosPorProfesionales)}
+          descripcion="Negocios por número de profesionales cobrados"
+          vacio="Aún no hay negocios."
+          anchoEtiqueta={230}
+        />
       </TarjetaGrafico>
 
       <TarjetaGrafico
         ancha
-        titulo="Ingresos estimados por mes"
-        subtitulo="Últimos 12 meses (columnas = ingreso bruto)"
-        filas={i.porMes.map((m) => [formatearMes(m.mes), `${resumenFila(m)} · ${movimientos(m)}`])}
+        titulo="Ingresos por mes"
+        subtitulo={`Últimos 12 meses · bruto ${formatearPesos(totalMeses.bruto)} · comisión ${formatearPesos(totalMeses.comisionPasarela)} · neto ${formatearPesos(totalMeses.neto)}`}
       >
-        <View style={styles.cabecera}>
-          {estimado}
-          <Text style={[styles.total, { color: colors.textSecondary }]}>
-            En estos 12 meses: bruto {formatearPesos(totalMeses.bruto)} · comisión{" "}
-            {formatearPesos(totalMeses.comisionPasarela)} · neto {formatearPesos(totalMeses.neto)}
-          </Text>
-        </View>
         {leyendaColumnas}
         <GraficoColumnas
           datos={meses}
-          descripcion={`Ingreso bruto estimado por mes en los últimos 12 meses: ${formatearPesos(totalMeses.bruto)} en total, ${formatearPesos(totalMeses.neto)} neto.${
-            i.mejorMes ? ` Mejor mes: ${formatearMes(i.mejorMes.mes)}, ${formatearPesos(i.mejorMes.bruto)}.` : ""
-          }`}
+          descripcion={`Ingreso bruto por mes en los últimos 12 meses: ${formatearPesos(totalMeses.bruto)} en total, ${formatearPesos(totalMeses.neto)} neto`}
         />
         {i.mejorMes ? (
           mejor(
@@ -153,79 +171,91 @@ function Graficos({ i }: { i: IngresosPlataforma }) {
         ) : (
           <Text style={[styles.pie, { color: colors.textSecondary }]}>Aún no hay activaciones de planes.</Text>
         )}
-        {pie}
       </TarjetaGrafico>
 
       <TarjetaGrafico
         ancha
-        titulo="Ingresos estimados por año"
-        subtitulo="Desde el primer año con movimiento (columnas = ingreso bruto)"
-        filas={i.porAnio.map((a) => [String(a.anio), `${resumenFila(a)} · ${movimientos(a)}`])}
+        titulo="Ingresos por año"
+        subtitulo={`Desde el primer año con movimiento · bruto ${formatearPesos(i.bruto)} · comisión ${formatearPesos(i.comisionPasarela)} · neto ${formatearPesos(i.neto)}`}
       >
-        <View style={styles.cabecera}>
-          {estimado}
-          <Text style={[styles.total, { color: colors.textSecondary }]}>
-            En total: bruto {formatearPesos(i.bruto)} · comisión {formatearPesos(i.comisionPasarela)} · neto{" "}
-            {formatearPesos(i.neto)}
-          </Text>
-        </View>
-        {leyendaColumnas}
-        <GraficoColumnas
-          datos={anios}
-          descripcion={`Ingreso bruto estimado por año: ${formatearPesos(i.bruto)} en total, ${formatearPesos(i.neto)} neto.${
-            i.mejorAnio ? ` Mejor año: ${i.mejorAnio.anio}, ${formatearPesos(i.mejorAnio.bruto)}.` : ""
-          }`}
-        />
-        {i.mejorAnio ? (
-          mejor(
-            "Año con más ingresos",
-            formatearPesos(i.mejorAnio.bruto),
-            `${i.mejorAnio.anio} · neto ${formatearPesos(i.mejorAnio.neto)} · ${movimientos(i.mejorAnio)}`,
-          )
-        ) : (
+        {i.porAnio.length === 0 ? (
           <Text style={[styles.pie, { color: colors.textSecondary }]}>Aún no hay activaciones de planes.</Text>
+        ) : i.porAnio.length < ANIOS_PARA_GRAFICA ? (
+          // Con uno o dos años una gráfica no dice más que la cifra
+          <View style={styles.anios}>
+            {i.porAnio.map((a) => (
+              <View
+                key={a.anio}
+                accessible
+                accessibilityLabel={`${a.anio}: ${formatearPesos(a.bruto)} bruto, neto ${formatearPesos(a.neto)}, ${movimientos(a)}`}
+                style={styles.anio}
+              >
+                <Text style={[styles.mejorTitulo, { color: colors.textSecondary }]}>{a.anio}</Text>
+                <Text style={[styles.mejorValor, { color: colors.textPrimary }]}>{formatearPesos(a.bruto)}</Text>
+                <Text style={[styles.mejorDetalle, { color: colors.textSecondary }]}>
+                  Neto {formatearPesos(a.neto)} · {movimientos(a)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <>
+            {leyendaColumnas}
+            <GraficoColumnas
+              datos={anios}
+              descripcion={`Ingreso bruto por año: ${formatearPesos(i.bruto)} en total, ${formatearPesos(i.neto)} neto`}
+            />
+            {i.mejorAnio
+              ? mejor(
+                  "Año con más ingresos",
+                  formatearPesos(i.mejorAnio.bruto),
+                  `${i.mejorAnio.anio} · neto ${formatearPesos(i.mejorAnio.neto)} · ${movimientos(i.mejorAnio)}`,
+                )
+              : null}
+          </>
         )}
-        {pie}
       </TarjetaGrafico>
 
-      <View style={styles.cifras}>
-        {cifra(
-          "Profesionales cobrados",
-          formatearNumero(i.profesionales.cobradosEnTotal),
-          i.profesionales.promedioPorNegocio === null
-            ? "Aún no hay negocios activos"
-            : `${formatearNumero(i.profesionales.promedioPorNegocio)} en promedio por negocio activo`,
-        )}
-        {i.ingresoPromedioPorNegocio?.bruto != null
-          ? cifra(
-              "Ingreso promedio por negocio",
-              `${formatearPesos(i.ingresoPromedioPorNegocio.bruto)} al mes`,
-              `Neto ${formatearPesos(i.ingresoPromedioPorNegocio.neto)} al mes`,
-            )
-          : cifra("Ingreso promedio por negocio", "—", "Aún no hay negocios activos")}
-        {cifra(
-          "Cargos proporcionales del mes",
-          `${formatearPesos(cargos.pendientes.total + cargos.pagados.total)}`,
-          `Pagados ${formatearNumero(cargos.pagados.cantidad)} (${formatearPesos(cargos.pagados.total)}) · pendientes ${formatearNumero(cargos.pendientes.cantidad)} (${formatearPesos(cargos.pendientes.total)})`,
-        )}
+      <View style={styles.ancho}>
+        <FranjaCifras
+          anchoMinimo={240}
+          cifras={[
+            {
+              clave: "profesionales",
+              titulo: "Profesionales cobrados",
+              valor: formatearNumero(i.profesionales.cobradosEnTotal),
+              detalle:
+                i.profesionales.promedioPorNegocio === null
+                  ? "Aún no hay negocios activos"
+                  : `${formatearNumero(i.profesionales.promedioPorNegocio)} en promedio por negocio activo`,
+            },
+            i.ingresoPromedioPorNegocio?.bruto != null
+              ? {
+                  clave: "promedio",
+                  titulo: "Ingreso promedio por negocio",
+                  valor: `${formatearPesos(i.ingresoPromedioPorNegocio.bruto)} al mes`,
+                  detalle: `Neto ${formatearPesos(i.ingresoPromedioPorNegocio.neto)} al mes`,
+                }
+              : { clave: "promedio", titulo: "Ingreso promedio por negocio", valor: "—", detalle: "Aún no hay negocios activos" },
+            {
+              clave: "cargos",
+              titulo: "Cargos proporcionales del mes",
+              valor: formatearPesos(cargos.pendientes.total + cargos.pagados.total),
+              detalle: `Pagados ${formatearNumero(cargos.pagados.cantidad)} (${formatearPesos(cargos.pagados.total)}) · pendientes ${formatearNumero(cargos.pendientes.cantidad)} (${formatearPesos(cargos.pendientes.total)})`,
+            },
+          ]}
+        />
       </View>
 
-      <TarjetaGrafico
-        titulo="Mensual vs. anual"
-        subtitulo="Negocios activos por periodo de pago"
-        filas={[
-          ["Mensual", formatearNumero(mensual)],
-          ["Anual", formatearNumero(anual)],
-        ]}
-      >
+      <TarjetaGrafico titulo="Mensual vs. anual" subtitulo="Negocios activos por periodo de pago">
         <GraficoBarras
           datos={[
             { etiqueta: "Mensual", valor: mensual },
             { etiqueta: "Anual", valor: anual },
           ]}
+          descripcion="Negocios activos por periodo de pago"
           vacio="Aún no hay negocios activos."
         />
-        <View style={styles.estimadoPie}>{estimado}</View>
       </TarjetaGrafico>
     </View>
   );
@@ -233,19 +263,16 @@ function Graficos({ i }: { i: IngresosPlataforma }) {
 
 const styles = StyleSheet.create({
   rejilla: { flexDirection: "row", flexWrap: "wrap", gap: 16, marginTop: 16 },
-  cifras: { flexDirection: "row", flexWrap: "wrap", gap: 16, flexBasis: "100%" },
-  cifra: { flexGrow: 1, flexBasis: 260, borderWidth: 1, borderRadius: 12, padding: 16 },
-  cifraCabecera: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  cifraTitulo: { fontSize: 13, fontWeight: "600", flexShrink: 1 },
-  cifraValor: { fontSize: 24, fontWeight: "bold", marginTop: 6 },
-  cifraDetalle: { fontSize: 12, marginTop: 4 },
-  cabecera: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 8 },
-  total: { fontSize: 13, flexShrink: 1 },
+  cabecera: { flexBasis: "100%", marginTop: 8 },
+  cabeceraFila: { flexDirection: "row", alignItems: "center", gap: 12 },
+  titulo: { fontSize: 20, fontWeight: "bold" },
+  nota: { fontSize: 13, lineHeight: 19, marginTop: 6, maxWidth: 900 },
+  ancho: { flexBasis: "100%" },
   mejor: { borderTopWidth: 1, marginTop: 12, paddingTop: 12 },
   mejorTitulo: { fontSize: 13, fontWeight: "600" },
-  mejorValor: { fontSize: 24, fontWeight: "bold", marginTop: 2 },
+  mejorValor: { fontSize: 28, fontWeight: "bold", marginTop: 2, fontVariant: ["tabular-nums"] },
   mejorDetalle: { fontSize: 13, marginTop: 2 },
-  pie: { fontSize: 12, marginTop: 12 },
-  estimadoArriba: { marginBottom: 10, alignItems: "flex-start" },
-  estimadoPie: { marginTop: 10, alignItems: "flex-start" },
+  pie: { fontSize: 13, marginTop: 4 },
+  anios: { flexDirection: "row", flexWrap: "wrap", gap: 32 },
+  anio: { minWidth: 200 },
 });

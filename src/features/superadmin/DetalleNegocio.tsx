@@ -2,12 +2,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
-import Insignia from "@/components/ui/Insignia";
 import Tocable from "@/components/ui/Tocable";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { obtenerNegocio } from "./api";
 import AccionNegocioModal, { TipoAccion } from "./components/AccionNegocioModal";
 import EstadoCarga from "./components/EstadoCarga";
+import InsigniaEstado from "./components/InsigniaEstado";
+import EnlaceContacto from "./components/EnlaceContacto";
 import Ficha from "./components/Ficha";
 import {
   ESTADOS_NEGOCIO,
@@ -25,6 +26,9 @@ const SUSCRIPCION: Record<string, string> = {
   vencida: "Vencida",
   cancelada: "Cancelada",
 };
+
+// Texto de un campo: vacío, null o undefined se muestran como "—" (nunca "null")
+const texto = (valor: string | null | undefined) => (valor?.trim() ? valor : "—");
 
 type Props = { id: string; onVolver: () => void };
 
@@ -60,7 +64,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                 </Text>
                 <Text style={[styles.codigo, { color: colors.textSecondary }]}>Código: {n.codigoAcceso}</Text>
               </View>
-              <Insignia texto={ESTADOS_NEGOCIO[n.estado].texto} color={ESTADOS_NEGOCIO[n.estado].color} />
+              <InsigniaEstado {...ESTADOS_NEGOCIO[n.estado]} />
             </View>
 
             <View style={styles.acciones}>
@@ -104,26 +108,34 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
               <Ficha
                 titulo="Negocio"
                 filas={[
-                  ["Categoría", n.categoria ?? "—"],
-                  ["Dirección", n.direccion ?? "—"],
-                  ["Ubicación", [n.municipio, n.departamento].filter(Boolean).join(", ") || "—"],
+                  ["Categoría", texto(n.categoria)],
+                  ["Dirección", texto(n.direccion)],
+                  ["Ubicación", texto([n.municipio, n.departamento].filter(Boolean).join(", "))],
                   ["Registro", formatearFecha(n.fechaRegistro)],
-                  ["Administrador(a)", n.administradora.nombre],
-                  ["Correo", n.administradora.correo ?? "—"],
+                  ["Administrador(a)", texto(n.administradora?.nombre)],
+                  [
+                    "Correo",
+                    <EnlaceContacto
+                      key="correo"
+                      tipo="correo"
+                      valor={n.administradora?.correo}
+                      nombre={n.administradora?.nombre?.trim() || n.nombre}
+                    />,
+                  ],
                 ]}
               />
               <Ficha
                 titulo="Suscripción"
                 filas={[
-                  ["Estado guardado", SUSCRIPCION[n.suscripcion.estadoGuardado] ?? n.suscripcion.estadoGuardado],
-                  ["Nivel", n.planEquipo.nombre],
-                  ["Profesionales cobrados", String(n.cupoUsado)],
-                  ["Periodo", n.plan ?? "—"],
+                  ["Estado guardado", SUSCRIPCION[n.suscripcion.estadoGuardado] ?? texto(n.suscripcion.estadoGuardado)],
+                  ["Nivel", texto(n.planEquipo?.nombre)],
+                  ["Profesionales cobrados", formatearNumero(n.cupoUsado)],
+                  ["Periodo", texto(n.plan)],
                   ["Último pago", formatearFecha(n.suscripcion.fechaPago)],
                   ["Vence", formatearFecha(n.suscripcion.fechaFin)],
                   ["Fin de la prueba", formatearFecha(n.suscripcion.finDePrueba)],
-                  ["Días de prueba sumados", String(n.suscripcion.diasPruebaSumados)],
-                  ["Días restantes", n.diasRestantes === null ? "—" : String(n.diasRestantes)],
+                  ["Días de prueba sumados", formatearNumero(n.suscripcion.diasPruebaSumados)],
+                  ["Días restantes", formatearNumero(n.diasRestantes)],
                 ]}
               />
               {n.suspension ? (
@@ -131,16 +143,16 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                   titulo="Suspensión"
                   filas={[
                     ["Desde", formatearFecha(n.suspension.desde, true)],
-                    ["Motivo", n.suspension.motivo ?? "—"],
+                    ["Motivo", texto(n.suspension.motivo)],
                   ]}
                 />
               ) : null}
               <Ficha
                 titulo="Equipo"
                 filas={[
-                  ["Personas activas", String(n.equipo.activos)],
-                  ["Administradores", String(n.equipo.administradores)],
-                  ["Empleados", String(n.equipo.empleados)],
+                  ["Personas activas", formatearNumero(n.equipo.activos)],
+                  ["Administradores", formatearNumero(n.equipo.administradores)],
+                  ["Empleados", formatearNumero(n.equipo.empleados)],
                 ]}
               />
               <Ficha

@@ -1,0 +1,65 @@
+import { useState } from "react";
+import { LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
+import { useAppTheme } from "@/theme/ThemeProvider";
+
+export type Cifra = {
+  clave: string;
+  titulo: string;
+  valor: string;
+  detalle?: string;
+  // Color solo donde la cifra pide una acción (ej. vencidos, por vencer)
+  tono?: "peligro" | "aviso";
+};
+
+type Props = {
+  cifras: Cifra[];
+  // Ancho mínimo de cada cifra: con menos espacio pasan a la fila siguiente
+  anchoMinimo?: number;
+};
+
+// Una sola franja de cifras: sin cajas internas, separadas por divisores finos, números grandes
+// con cifras de ancho fijo (tabular-nums) y color solo en las que piden acción.
+export default function FranjaCifras({ cifras, anchoMinimo = 150 }: Props) {
+  const { colors } = useAppTheme();
+  const [ancho, setAncho] = useState(0);
+  // Cuántas caben por fila: el divisor va a la izquierda salvo en la primera de cada fila,
+  // y arriba en las filas siguientes
+  const porFila = Math.max(1, Math.min(cifras.length, Math.floor(ancho / anchoMinimo) || cifras.length));
+  const alMedir = (e: LayoutChangeEvent) => setAncho(e.nativeEvent.layout.width);
+  const colorTono = { peligro: colors.peligroTexto, aviso: colors.avisoTexto };
+
+  return (
+    <View
+      onLayout={alMedir}
+      style={[styles.franja, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}
+    >
+      {cifras.map((c, i) => (
+        <View
+          key={c.clave}
+          accessible
+          accessibilityLabel={`${c.titulo}: ${c.valor}${c.detalle ? `. ${c.detalle}` : ""}`}
+          style={[
+            styles.cifra,
+            { flexBasis: `${100 / porFila}%`, borderColor: colors.cardBorder },
+            i % porFila !== 0 && styles.divisorIzquierdo,
+            i >= porFila && styles.divisorSuperior,
+          ]}
+        >
+          <Text style={[styles.titulo, { color: colors.textSecondary }]}>{c.titulo}</Text>
+          <Text style={[styles.valor, { color: c.tono ? colorTono[c.tono] : colors.textPrimary }]}>{c.valor}</Text>
+          {c.detalle ? <Text style={[styles.detalle, { color: colors.textSecondary }]}>{c.detalle}</Text> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  franja: { flexDirection: "row", flexWrap: "wrap", borderWidth: 1, borderRadius: 12, overflow: "hidden" },
+  cifra: { flexGrow: 0, flexShrink: 0, paddingVertical: 16, paddingHorizontal: 20 },
+  divisorIzquierdo: { borderLeftWidth: 1 },
+  divisorSuperior: { borderTopWidth: 1 },
+  titulo: { fontSize: 13, fontWeight: "600" },
+  valor: { fontSize: 30, fontWeight: "bold", marginTop: 4, fontVariant: ["tabular-nums"] },
+  detalle: { fontSize: 12, marginTop: 4, lineHeight: 17 },
+});

@@ -17,6 +17,7 @@ import AvisoInactividad from "./components/AvisoInactividad";
 import InicioSuperadmin from "./InicioSuperadmin";
 import NegociosSuperadmin from "./NegociosSuperadmin";
 import PqrsSuperadmin from "./PqrsSuperadmin";
+import { EstadoPqrs, FiltroEstado } from "./api";
 import { useSuperadmin } from "./SuperadminContext";
 import { useInactividad } from "./useInactividad";
 
@@ -88,6 +89,9 @@ export default function PanelSuperadmin() {
   const [seccion, setSeccion] = useState<Seccion>("inicio");
   // Negocio que se abre directo en Negocios (viene de los que vencen, en Inicio)
   const [negocioAbierto, setNegocioAbierto] = useState<string | null>(null);
+  // Filtro con el que se abre una sección desde "Requiere atención" (Inicio)
+  const [filtroNegocios, setFiltroNegocios] = useState<FiltroEstado | null>(null);
+  const [filtroPqrs, setFiltroPqrs] = useState<EstadoPqrs | null>(null);
   const compacto = width < ANCHO_MENU_COMPACTO;
 
   const cerrarSesion = async () => {
@@ -114,12 +118,24 @@ export default function PanelSuperadmin() {
 
   const irA = (id: Seccion) => {
     setNegocioAbierto(null);
+    setFiltroNegocios(null);
+    setFiltroPqrs(null);
     setSeccion(id);
   };
 
   const verNegocio = (id: string) => {
     setNegocioAbierto(id);
     setSeccion("negocios");
+  };
+
+  const verPorVencer = () => {
+    irA("negocios");
+    setFiltroNegocios("por_vencer");
+  };
+
+  const verPqrs = (estado: EstadoPqrs) => {
+    irA("pqrs");
+    setFiltroPqrs(estado);
   };
 
   return (
@@ -184,12 +200,12 @@ export default function PanelSuperadmin() {
         <View style={styles.columna}>
           {/* Cada sección carga sus datos al abrirse */}
           {seccion === "inicio" && (
-            <InicioSuperadmin onVerNegocio={verNegocio} />
+            <InicioSuperadmin onVerNegocio={verNegocio} onVerPorVencer={verPorVencer} onVerPqrs={verPqrs} />
           )}
           {seccion === "negocios" && (
-            <NegociosSuperadmin idInicial={negocioAbierto} />
+            <NegociosSuperadmin idInicial={negocioAbierto} estadoInicial={filtroNegocios} />
           )}
-          {seccion === "pqrs" && <PqrsSuperadmin />}
+          {seccion === "pqrs" && <PqrsSuperadmin estadoInicial={filtroPqrs} />}
           {seccion === "categorias" && <CategoriasSuperadmin />}
           {seccion === "actividad" && <ActividadSuperadmin />}
         </View>

@@ -1,7 +1,9 @@
+import { ReactElement } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
 
-type Props = { titulo: string; filas: [string, string][] };
+// El valor es un texto o un elemento ya armado (ej. un enlace de contacto)
+type Props = { titulo: string; filas: [string, string | ReactElement][] };
 
 // Tarjeta con un título y pares "dato: valor"
 export default function Ficha({ titulo, filas }: Props) {
@@ -15,9 +17,13 @@ export default function Ficha({ titulo, filas }: Props) {
         // Dos filas pueden tener el mismo texto (p. ej. dos acciones el mismo minuto)
         <View key={`${dato}-${i}`} style={styles.fila}>
           <Text style={[styles.dato, { color: colors.textSecondary }]}>{dato}</Text>
-          <Text selectable style={[styles.valor, { color: colors.textPrimary }]}>
-            {valor}
-          </Text>
+          {typeof valor === "string" ? (
+            <Text selectable style={[styles.valor, { color: colors.textPrimary }]}>
+              {valor}
+            </Text>
+          ) : (
+            valor
+          )}
         </View>
       ))}
     </View>
@@ -27,7 +33,7 @@ export default function Ficha({ titulo, filas }: Props) {
 const styles = StyleSheet.create({
   tarjeta: { flexGrow: 1, flexBasis: 320, borderWidth: 1, borderRadius: 12, padding: 20 },
   titulo: { fontSize: 12, fontWeight: "bold", letterSpacing: 1, marginBottom: 12 },
-  fila: { flexDirection: "row", justifyContent: "space-between", gap: 16, paddingVertical: 6 },
+  fila: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 16, paddingVertical: 6 },
   dato: { fontSize: 14 },
-  valor: { fontSize: 14, fontWeight: "600", flexShrink: 1, textAlign: "right" },
+  valor: { fontSize: 14, fontWeight: "600", flexShrink: 1, textAlign: "right", fontVariant: ["tabular-nums"] },
 });

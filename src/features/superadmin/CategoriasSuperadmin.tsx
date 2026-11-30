@@ -3,13 +3,13 @@ import { StyleSheet, Switch, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
 import CampoTexto from "@/components/ui/CampoTexto";
-import Insignia from "@/components/ui/Insignia";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
 import { avisar, confirmar } from "@/utils/dialogos";
 import { CategoriaAdmin, crearCategoria, editarCategoria, listarCategoriasAdmin } from "./api";
 import Encabezado from "./components/Encabezado";
 import EstadoCarga from "./components/EstadoCarga";
+import InsigniaEstado from "./components/InsigniaEstado";
 import ModalAccion from "./components/ModalAccion";
 import Tabla, { Columna } from "./components/Tabla";
 import { useSuperadmin } from "./SuperadminContext";
@@ -89,7 +89,7 @@ export default function CategoriasSuperadmin() {
       ancho: 2,
       render: (c) => (
         <View style={styles.insignia}>
-          <Insignia texto={c.activa ? "ACTIVA" : "INACTIVA"} color={c.activa ? COLORES.verde : COLORES.neutro} suave />
+          <InsigniaEstado texto={c.activa ? "Activa" : "Inactiva"} tono={c.activa ? "exito" : "apagado"} />
         </View>
       ),
     },
@@ -141,6 +141,7 @@ export default function CategoriasSuperadmin() {
       <EstadoCarga cargando={cargando} error={error} hayDatos={datos !== null} onReintentar={recargar}>
         {datos ? (
           <Tabla
+            titulo="Categorías"
             columnas={columnas}
             filas={datos}
             clave={(c) => c.id}

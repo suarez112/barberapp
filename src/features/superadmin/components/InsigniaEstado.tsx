@@ -1,0 +1,41 @@
+import { StyleSheet, Text, View } from "react-native";
+import { useAppTheme } from "@/theme/ThemeProvider";
+import { TonoEstado } from "../formato";
+
+type Props = { texto: string; tono: TonoEstado };
+
+// Insignia suave de estado: fondo neutro, punto de color y el texto escrito (el color nunca
+// es lo único que dice el estado). El punto cambia con el tema claro u oscuro.
+export default function InsigniaEstado({ texto, tono }: Props) {
+  const { colors } = useAppTheme();
+  const color = {
+    info: colors.infoTexto,
+    exito: colors.exitoTexto,
+    peligro: colors.peligroTexto,
+    aviso: colors.avisoTexto,
+    apagado: colors.apagadoTexto,
+  }[tono];
+  return (
+    <View style={[styles.insignia, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder }]}>
+      <View style={[styles.punto, { backgroundColor: color }]} />
+      <Text numberOfLines={1} style={[styles.texto, { color: colors.textPrimary }]}>
+        {texto}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  insignia: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  punto: { width: 8, height: 8, borderRadius: 4 },
+  texto: { fontSize: 12, fontWeight: "600" },
+});

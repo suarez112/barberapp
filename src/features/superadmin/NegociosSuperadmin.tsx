@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import CampoTexto from "@/components/ui/CampoTexto";
 import Chips from "@/components/ui/Chips";
-import Insignia from "@/components/ui/Insignia";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { FiltroEstado, listarNegocios, NegocioResumen } from "./api";
 import Encabezado from "./components/Encabezado";
 import EstadoCarga from "./components/EstadoCarga";
+import InsigniaEstado from "./components/InsigniaEstado";
 import Paginacion from "./components/Paginacion";
 import Tabla, { Columna } from "./components/Tabla";
 import DetalleNegocio from "./DetalleNegocio";
-import { ESTADOS_NEGOCIO, FILTROS_ESTADO, formatearFecha } from "./formato";
+import { ESTADOS_NEGOCIO, FILTROS_ESTADO, formatearFecha, formatearNumero } from "./formato";
 import { useCargar } from "./useCargar";
 
 const POR_PAGINA = 25;
@@ -20,19 +20,21 @@ const ESPERA_BUSQUEDA_MS = 400;
 type Filtro = FiltroEstado | "todos";
 
 // Negocios: tabla con búsqueda y filtros; al tocar uno se abre su detalle
-export default function NegociosSuperadmin({ idInicial = null }: { idInicial?: string | null }) {
-  // idInicial: abre directo el detalle de un negocio (viene del Inicio)
+type Props = { idInicial?: string | null; estadoInicial?: FiltroEstado | null };
+
+export default function NegociosSuperadmin({ idInicial = null, estadoInicial = null }: Props) {
+  // idInicial: abre directo el detalle de un negocio; estadoInicial: la lista ya filtrada (ambos vienen del Inicio)
   const [abierto, setAbierto] = useState<string | null>(idInicial);
 
   if (abierto) return <DetalleNegocio id={abierto} onVolver={() => setAbierto(null)} />;
-  return <ListaNegocios onAbrir={setAbierto} />;
+  return <ListaNegocios onAbrir={setAbierto} estadoInicial={estadoInicial} />;
 }
 
-function ListaNegocios({ onAbrir }: { onAbrir: (id: string) => void }) {
+function ListaNegocios({ onAbrir, estadoInicial }: { onAbrir: (id: string) => void; estadoInicial: FiltroEstado | null }) {
   const { colors } = useAppTheme();
   const [texto, setTexto] = useState("");
   const [buscar, setBuscar] = useState("");
-  const [estado, setEstado] = useState<Filtro>("todos");
+  const [estado, setEstado] = useState<Filtro>(estadoInicial ?? "todos");
   const [pagina, setPagina] = useState(1);
 
   // La búsqueda se envía poco después de dejar de escribir
@@ -83,7 +85,7 @@ function ListaNegocios({ onAbrir }: { onAbrir: (id: string) => void }) {
       ancho: 2,
       render: (n) => (
         <View style={styles.insignia}>
-          <Insignia texto={ESTADOS_NEGOCIO[n.estado].texto} color={ESTADOS_NEGOCIO[n.estado].color} />
+          <InsigniaEstado {...ESTADOS_NEGOCIO[n.estado]} />
         </View>
       ),
     },
@@ -91,17 +93,19 @@ function ListaNegocios({ onAbrir }: { onAbrir: (id: string) => void }) {
       clave: "dias",
       titulo: "Días",
       ancho: 1,
+      numerica: true,
       render: (n) => (
-        <Text style={[styles.texto, { color: colors.textPrimary }]}>{n.diasRestantes ?? "—"}</Text>
+        <Text style={[styles.texto, { color: colors.textPrimary }]}>{formatearNumero(n.diasRestantes)}</Text>
       ),
     },
     {
       clave: "cupo",
       titulo: "Profesionales",
       ancho: 1.2,
+      numerica: true,
       render: (n) => (
         <Text style={[styles.texto, { color: colors.textPrimary }]}>
-          {n.cupoUsado}
+          {formatearNumero(n.cupoUsado)}
         </Text>
       ),
     },
@@ -119,6 +123,7 @@ function ListaNegocios({ onAbrir }: { onAbrir: (id: string) => void }) {
       clave: "registro",
       titulo: "Registro",
       ancho: 1.6,
+      minimo: 112,
       render: (n) => (
         <Text style={[styles.texto, { color: colors.textSecondary }]}>{formatearFecha(n.fechaRegistro)}</Text>
       ),
@@ -150,6 +155,7 @@ function ListaNegocios({ onAbrir }: { onAbrir: (id: string) => void }) {
           {datos ? (
             <>
               <Tabla
+                titulo="Negocios"
                 columnas={columnas}
                 filas={datos.datos}
                 clave={(n) => n.id}

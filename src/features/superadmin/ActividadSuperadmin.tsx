@@ -7,7 +7,7 @@ import Encabezado from "./components/Encabezado";
 import EstadoCarga from "./components/EstadoCarga";
 import Paginacion from "./components/Paginacion";
 import Tabla, { Columna } from "./components/Tabla";
-import { FILTROS_ACCION, formatearFecha, nombreAccion, resumirDetalle } from "./formato";
+import { FILTROS_ACCION, formatearFecha, nombreAccion, nombreActor, resumirDetalle } from "./formato";
 import { useCargar } from "./useCargar";
 
 const POR_PAGINA = 25;
@@ -31,6 +31,7 @@ export default function ActividadSuperadmin() {
       clave: "fecha",
       titulo: "Fecha",
       ancho: 2,
+      minimo: 168,
       render: (a) => <Text style={[styles.texto, { color: colors.textPrimary }]}>{formatearFecha(a.fecha, true)}</Text>,
     },
     {
@@ -73,8 +74,8 @@ export default function ActividadSuperadmin() {
       titulo: "Quién",
       ancho: 2.4,
       render: (a) => (
-        <Text numberOfLines={1} style={[styles.texto, { color: colors.textSecondary }]}>
-          {a.superadmin}
+        <Text style={[styles.texto, { color: colors.textSecondary }]}>
+          {nombreActor(a.superadmin)}
         </Text>
       ),
     },
@@ -99,6 +100,7 @@ export default function ActividadSuperadmin() {
           {datos ? (
             <>
               <Tabla
+                titulo="Actividad"
                 columnas={columnas}
                 filas={datos.datos}
                 clave={(a) => a.id}

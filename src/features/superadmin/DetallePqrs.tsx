@@ -3,13 +3,13 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
 import CampoTexto from "@/components/ui/CampoTexto";
-import Insignia from "@/components/ui/Insignia";
 import Selector from "@/components/ui/Selector";
 import Tocable from "@/components/ui/Tocable";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { avisar } from "@/utils/dialogos";
 import { EstadoPqrs, obtenerPqrs, PqrsAdmin, responderPqrs } from "./api";
 import EstadoCarga from "./components/EstadoCarga";
+import InsigniaEstado from "./components/InsigniaEstado";
 import Ficha from "./components/Ficha";
 import { ESTADOS_PQRS, formatearFecha, TIPOS_PQRS } from "./formato";
 import { useSuperadmin } from "./SuperadminContext";
@@ -58,7 +58,7 @@ export default function DetallePqrs({ radicado, onVolver }: Props) {
                   {TIPOS_PQRS[p.tipo] ?? p.tipo} · recibida {formatearFecha(p.creadaEn, true)}
                 </Text>
               </View>
-              <Insignia texto={ESTADOS_PQRS[p.estado].texto} color={ESTADOS_PQRS[p.estado].color} />
+              <InsigniaEstado {...ESTADOS_PQRS[p.estado]} />
             </View>
 
             <View style={styles.rejilla}>

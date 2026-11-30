@@ -106,6 +106,10 @@ export type NegocioResumen = {
   estado: EstadoNegocio;
   diasRestantes: number | null;
   cupoUsado: number;
+  // Precio mensual de hoy según los profesionales cobrados (lo calcula el backend)
+  precioMensual?: number;
+  // Zona horaria del negocio (IANA, ej. "America/Bogota"): sus fechas se cuentan en ella
+  zonaHoraria?: string;
   municipio: string | null;
   departamento: string | null;
   fechaRegistro: string;
@@ -131,7 +135,8 @@ export type NegocioDetalle = NegocioResumen & {
     fechaPago: string | null;
     fechaFin: string | null;
     finDePrueba: string | null;
-    diasPruebaSumados: number;
+    // null en negocios que nunca pasaron de la prueba a un plan
+    diasPruebaSumados: number | null;
   };
   suspension: { desde: string; motivo: string | null } | null;
   equipo: { activos: number; cupo: number; administradores: number; empleados: number };
