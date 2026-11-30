@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -37,6 +37,8 @@ const TEMAS: { valor: PreferenciaTema; texto: string }[] = [
 // Alto de la barra del panel: el menú flotante abre justo debajo
 const ALTO_CABECERA = 56;
 const DURACION_MS = 160;
+const TOPE_FLOTANTE = ALTO_CABECERA + 4;
+const MARGEN_FLOTANTE = 12;
 
 // Opciones de la cabecera: una hoja que sube desde abajo. En el panel, en la web ancha (el mismo
 // ancho en que muestra el menú lateral), es un menú flotante de 240 px bajo el botón, arriba a la
@@ -45,7 +47,7 @@ export default function MenuCabecera({ visible, onCerrar, onSalir, flotanteEnEsc
   const { colors, esOscuro, preferencia, elegirTema } = useAppTheme();
   const [verTemas, setVerTemas] = useState(false);
   const { bottom } = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const flotante = flotanteEnEscritorio && Platform.OS === "web" && width >= ANCHO_PANEL_ANCHO;
   // Sin animación si el sistema pide reducir movimiento
   const reducirMovimiento = useReducedMotion();
@@ -129,10 +131,13 @@ export default function MenuCabecera({ visible, onCerrar, onSalir, flotanteEnEsc
             borderColor: colors.cardBorder,
             paddingBottom: flotante ? 6 : 12 + bottom,
           },
+          // En una ventana baja el flotante no pasa del borde inferior; las opciones hacen scroll
+          flotante && { maxHeight: height - TOPE_FLOTANTE - MARGEN_FLOTANTE },
         ]}
       >
         {flotante ? null : <View style={[styles.asa, { backgroundColor: colors.cardBorder }]} />}
         <Text style={[styles.titulo, { color: colors.textSecondary }]}>MENÚ</Text>
+        <ScrollView style={styles.opciones}>
         {opciones.map((o) => (
           <View key={o.texto}>
           <Tocable
@@ -179,6 +184,7 @@ export default function MenuCabecera({ visible, onCerrar, onSalir, flotanteEnEsc
             : null}
           </View>
         ))}
+        </ScrollView>
       </Animated.View>
     </Modal>
   );
@@ -190,7 +196,7 @@ const styles = StyleSheet.create({
   fondoFlotante: { ...StyleSheet.absoluteFill },
   flotante: {
     position: "absolute",
-    top: ALTO_CABECERA + 4,
+    top: TOPE_FLOTANTE,
     right: 12,
     width: 240,
     borderRadius: 12,
@@ -199,6 +205,8 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     boxShadow: "0 8px 24px rgba(0, 0, 0, 0.18)",
   },
+  // Sin crecer: conserva el alto del contenido y solo se encoge si no cabe
+  opciones: { flexGrow: 0, flexShrink: 1 },
   hoja: {
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

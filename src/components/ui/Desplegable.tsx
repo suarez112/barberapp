@@ -64,6 +64,8 @@ const RELLENO_LISTA = 16;
 const SEPARACION_ANCLADA = 4;
 const BORDE_PANTALLA = 8;
 const ALTO_MAX_ANCLADA = 360;
+// Celular: la hoja llega como máximo al 70 % del alto de la pantalla
+const ALTO_MAX_HOJA = 0.7;
 
 // Relleno de las opciones en la lista anclada: el texto queda alineado con el del campo
 // (14 de relleno del campo = 1 de borde de la lista + MARGEN_SELECCION + este relleno)
@@ -282,7 +284,9 @@ export default function Desplegable<T extends string | number>({
               anclada
                 ? [styles.anclada, posicion]
                 : [styles.hoja, { paddingBottom: RELLENO_LISTA + bottom }],
-              !anclada && altoHoja !== null && { minHeight: altoHoja },
+              // Nunca por encima del máximo actual (70 %): si la pantalla se encoge con la hoja
+              // abierta (giro, teclado), el buscador sigue a la vista
+              !anclada && altoHoja !== null && { minHeight: Math.min(altoHoja, height * ALTO_MAX_HOJA) },
               { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
             ]}
           >
@@ -410,7 +414,7 @@ const styles = StyleSheet.create({
     padding: RELLENO_LISTA,
     // Se ajusta al contenido (título + buscador + opciones) hasta el 70 % de la pantalla; más
     // largo, la lista hace scroll por dentro. Abajo: 16 px más el área segura, sin hueco.
-    maxHeight: "70%",
+    maxHeight: `${ALTO_MAX_HOJA * 100}%`,
     borderTopLeftRadius: RADIO_HOJA,
     borderTopRightRadius: RADIO_HOJA,
     borderBottomWidth: 0,

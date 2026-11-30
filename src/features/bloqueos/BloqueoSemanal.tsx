@@ -594,7 +594,7 @@ export default function BloqueoSemanal({
                   disabled={deshabilitado}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: deshabilitado }}
-                  accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}${pasado ? ", ya pasó" : cerrado ? ", cerrado" : estilo ? ", bloqueado" : ""}`}
+                  accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}${cerrado ? ", cerrado" : estilo ? ", bloqueado" : ""}${pasado ? ", ya pasó" : ""}`}
                   accessibilityHint="Bloquea o libera el día completo"
                   onPress={() => tocarDia(d)}
                   style={[
@@ -670,7 +670,7 @@ export default function BloqueoSemanal({
                       disabled={deshabilitado}
                       accessibilityRole="button"
                       accessibilityState={{ disabled: deshabilitado }}
-                      accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}, ${minutosAHora(ini)}${pasado ? ", ya pasó" : guardando ? ", guardando" : cita ? ", con cita" : bloqueo ? ", bloqueado" : abierto ? ", libre" : ", cerrado"}`}
+                      accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}, ${minutosAHora(ini)}${guardando ? ", guardando" : cita ? ", con cita" : bloqueo ? ", bloqueado" : abierto ? ", libre" : ", cerrado"}${pasado ? ", ya pasó" : ""}`}
                       accessibilityHint="Bloquea o libera esta hora"
                       onPress={() => tocarCelda(d, fila)}
                       style={[
