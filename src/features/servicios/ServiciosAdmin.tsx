@@ -1,5 +1,6 @@
+import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
 import Cuadricula from "@/components/layout/Cuadricula";
-import Acordeon from "@/components/ui/Acordeon";
+import Boton from "@/components/ui/Boton";
 import BotonesFormulario from "@/components/ui/BotonesFormulario";
 import BotonIcono from "@/components/ui/BotonIcono";
 import CampoPrecio from "@/components/ui/CampoPrecio";
@@ -8,10 +9,11 @@ import Desplegable from "@/components/ui/Desplegable";
 import { estilosTexto } from "@/components/ui/estilosTexto";
 import TarjetaFila from "@/components/ui/TarjetaFila";
 import TituloSeccion from "@/components/ui/TituloSeccion";
+import VentanaFormulario from "@/components/ui/VentanaFormulario";
 import { useFormularioEdicion } from "@/hooks/useFormularioEdicion";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { Servicio } from "@/types";
-import { avisar, avisarCamposConError, confirmar } from "@/utils/dialogos";
+import { avisar, confirmar } from "@/utils/dialogos";
 import { formatearPesos, leerPrecio, textoDuracion } from "@/utils/formato";
 import { StyleSheet, Text, View } from "react-native";
 import { useGuia } from "../guia/guiaContexto";
@@ -51,6 +53,7 @@ export default function ServiciosAdmin({ token }: { token: string }) {
     editar,
     reiniciar,
   } = useFormularioEdicion(VACIO, aCampos);
+  const [foco] = useFocoError();
 
   const guardar = async () => {
     const precio = leerPrecio(campos.precio);
@@ -69,7 +72,7 @@ export default function ServiciosAdmin({ token }: { token: string }) {
     };
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0 || !duracionMin) {
-      avisarCamposConError();
+      foco.enfocarPrimero();
       return;
     }
     const datos = { nombre: campos.nombre.trim(), duracionMin, precio };
@@ -124,54 +127,62 @@ export default function ServiciosAdmin({ token }: { token: string }) {
 
   return (
     <>
-      <Acordeon
-        titulo={enEdicion ? "EDITANDO SERVICIO" : "AGREGAR NUEVO SERVICIO"}
-        icono={enEdicion ? "create-outline" : "add-circle-outline"}
-        abierto={abierto}
-        onAlternar={alternar}
-        style={styles.acordeon}
-      >
-        <CampoTexto
-          etiqueta="Nombre del servicio"
-          obligatorio
-          error={errores.nombre}
-          ayuda="Así lo verán los clientes al reservar"
-          placeholder="ej: Corte clásico"
-          autoCapitalize="sentences"
-          maxLength={100}
-          value={campos.nombre}
-          onChangeText={cambiar("nombre")}
-        />
-        <CampoPrecio
-          etiqueta="Precio"
-          obligatorio
-          error={errores.precio}
-          ayuda="En pesos, sin centavos"
-          placeholder="ej: 35.000"
-          value={campos.precio}
-          onChangeText={cambiar("precio")}
-        />
-        <Desplegable
-          etiqueta="Duración"
-          obligatorio
-          error={errores.duracion}
-          ayuda="Elige cuánto dura el servicio"
-          placeholder="Elige la duración del servicio"
-          opciones={OPCIONES_DURACION}
-          valor={campos.duracion}
-          onCambiar={cambiar("duracion")}
-        />
-        <BotonesFormulario
-          tituloGuardar={enEdicion ? "GUARDAR CAMBIOS" : "AGREGAR SERVICIO"}
-          ayudaGuardar={
-            enEdicion
-              ? "Guarda los cambios del servicio"
-              : "Agrega el servicio al catálogo"
-          }
-          onGuardar={guardar}
-          onCancelar={reiniciar}
-        />
-      </Acordeon>
+      <Boton
+        titulo="AGREGAR NUEVO SERVICIO"
+        ayuda="Abre una ventana para agregar un servicio al catálogo"
+        onPress={alternar}
+        style={styles.nuevo}
+      />
+
+      {/* Crear y editar en una ventana, como en Equipo: la lista de abajo no se mueve */}
+      <FocoErrorProvider valor={foco}>
+        <VentanaFormulario
+          visible={abierto}
+          titulo={enEdicion ? `Editar ${enEdicion.nombre}` : "Nuevo servicio"}
+          onCerrar={reiniciar}
+        >
+          <CampoTexto
+            etiqueta="Nombre del servicio"
+            obligatorio
+            error={errores.nombre}
+            ayuda="Así lo verán los clientes al reservar"
+            placeholder="ej: Corte clásico"
+            autoCapitalize="sentences"
+            maxLength={100}
+            value={campos.nombre}
+            onChangeText={cambiar("nombre")}
+          />
+          <CampoPrecio
+            etiqueta="Precio"
+            obligatorio
+            error={errores.precio}
+            ayuda="En pesos, sin centavos"
+            placeholder="ej: 35.000"
+            value={campos.precio}
+            onChangeText={cambiar("precio")}
+          />
+          <Desplegable
+            etiqueta="Duración"
+            obligatorio
+            error={errores.duracion}
+            ayuda="Elige cuánto dura el servicio"
+            placeholder="Elige la duración del servicio"
+            opciones={OPCIONES_DURACION}
+            valor={campos.duracion}
+            onCambiar={cambiar("duracion")}
+          />
+          <BotonesFormulario
+            tituloGuardar={enEdicion ? "GUARDAR CAMBIOS" : "AGREGAR SERVICIO"}
+            ayudaGuardar={
+              enEdicion
+                ? "Guarda los cambios del servicio"
+                : "Agrega el servicio al catálogo"
+            }
+            onGuardar={guardar}
+            onCancelar={reiniciar}
+          />
+        </VentanaFormulario>
+      </FocoErrorProvider>
 
       <TituloSeccion style={styles.tituloLista}>
         SERVICIOS ACTIVOS ({servicios.length})
@@ -200,7 +211,7 @@ export default function ServiciosAdmin({ token }: { token: string }) {
                 icono="create-outline"
                 color={colors.primaryText}
                 etiqueta={`Editar ${s.nombre}`}
-                ayuda="Abre el servicio en el formulario de arriba"
+                ayuda="Abre el servicio en una ventana para editarlo"
                 onPress={() => editar(s)}
               />
               <BotonIcono
@@ -219,7 +230,7 @@ export default function ServiciosAdmin({ token }: { token: string }) {
 }
 
 const styles = StyleSheet.create({
-  acordeon: { marginTop: 20 },
+  nuevo: { marginTop: 15 },
   tituloLista: { marginTop: 20 },
   flex: { flex: 1 },
   acciones: { flexDirection: "row", gap: 12 },

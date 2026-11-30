@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { useAppTheme } from "../../theme/ThemeProvider";
 import Tocable from "./Tocable";
+import { MARGEN_SELECCION, RADIO_CONTENEDOR, RADIO_SELECCION } from "./medidasVentana";
 
 export type OpcionSelector<T extends string> = { id: T; label: string };
 
@@ -31,7 +32,8 @@ export default function Selector<T extends string>({
   return (
     <View
       accessibilityRole="tablist"
-      style={[styles.barra, { borderColor: colors.cardBorder }, style]}
+      // Borde con al menos 3:1 contra el fondo, para distinguir la barra
+      style={[styles.barra, { borderColor: colors.inputBorder, backgroundColor: colors.cardBg }, style]}
     >
       {opciones.map((o) => {
         const activo = valor === o.id;
@@ -44,11 +46,11 @@ export default function Selector<T extends string>({
             accessibilityLabel={o.label}
             accessibilityHint={`Muestra ${o.label.toLowerCase()}`}
             onPress={() => onCambiar(o.id)}
-            style={[
-              styles.opcion,
-              { backgroundColor: activo ? colors.primary : colors.cardBg },
-            ]}
+            style={styles.opcion}
           >
+            {/* La marca va dentro de la pestaña, separada del borde: la pestaña conserva su alto
+                (44 px tocables) y la barra no cambia de tamaño */}
+            {activo ? <View style={[styles.marca, { backgroundColor: colors.primary }]} /> : null}
             <Text
               style={[
                 styles.texto,
@@ -72,7 +74,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     marginTop: 15,
     marginBottom: 10,
-    borderRadius: 8,
+    borderRadius: RADIO_CONTENEDOR,
     borderWidth: 1,
     overflow: "hidden",
   },
@@ -82,6 +84,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: "center",
     justifyContent: "center",
+    // El anillo de foco sigue esta esquina
+    borderRadius: RADIO_SELECCION,
+  },
+  // A MARGEN_SELECCION del borde exterior de la barra (descontado su borde de 1 px)
+  marca: {
+    ...StyleSheet.absoluteFill,
+    margin: MARGEN_SELECCION - 1,
+    borderRadius: RADIO_SELECCION,
   },
   texto: { fontWeight: "bold", fontSize: 12 },
 });

@@ -22,6 +22,7 @@ import TelefonoConBandera from "@/components/ui/TelefonoConBandera";
 import TextoInfo from "@/components/ui/TextoInfo";
 import Tocable from "@/components/ui/Tocable";
 import TituloSeccion from "@/components/ui/TituloSeccion";
+import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
 import { useTelefono } from "@/hooks/useTelefono";
 import { describirError, registrarCausa } from "@/services/api/errores";
 import { ApiError, esCancelada } from "@/services/api/http";
@@ -81,6 +82,8 @@ export default function NuevaCitaHoja({
 }: Props) {
   const { colors } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
+  // Se monta abierta: al aparecer, el foco va al título
+  const refTitulo = useFocoAlAbrir(true);
   const { servicios } = useNegocio();
   const avisarError = useAvisarError();
   const telefono = useTelefono();
@@ -252,7 +255,8 @@ export default function NuevaCitaHoja({
   ];
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onCerrar}>
+    // En la web el Modal es el elemento con role="dialog": su nombre accesible es el título
+    <Modal visible transparent animationType="slide" onRequestClose={onCerrar} aria-label="Nueva cita">
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.raiz}
@@ -267,7 +271,7 @@ export default function NuevaCitaHoja({
         >
           <View style={[styles.asa, { backgroundColor: colors.cardBorder }]} />
           <View style={styles.cabecera}>
-            <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
+            <Text ref={refTitulo} accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
               Nueva cita
             </Text>
             <BotonIcono

@@ -16,11 +16,10 @@ import { COLORES } from "@/theme/paleta";
 import BotonCabecera from "./BotonCabecera";
 import BotonTema from "./BotonTema";
 import MenuCabecera from "./MenuCabecera";
+import { ANCHO_MEDIO, ANCHO_PANEL_ANCHO } from "./anchosPanel";
 
-// Desde este ancho el menú lateral queda fijo; entre ANCHO_MEDIO y este, se abre con ☰;
-// por debajo (y en Android/iOS) el panel conserva la vista de celular
-export const ANCHO_PANEL_ANCHO = 980;
-export const ANCHO_MEDIO = 640;
+export { ANCHO_MEDIO, ANCHO_PANEL_ANCHO };
+
 const ANCHO_CONTENIDO = 1280;
 
 export type ModoPanel = "movil" | "medio" | "ancho";
@@ -201,13 +200,15 @@ export default function PanelAdaptable<Id extends string>({
           <BotonCabecera
             icono="ellipsis-horizontal"
             etiqueta="Opciones"
-            ayuda="Abre las opciones de tema, ayuda y cerrar sesión"
+            ayuda={ancho ? "Abre las opciones de tema y ayuda" : "Abre las opciones de tema, ayuda y cerrar sesión"}
             onPress={() => setOpcionesAbiertas(true)}
           />
           <MenuCabecera
             visible={opcionesAbiertas}
             onCerrar={() => setOpcionesAbiertas(false)}
-            onSalir={onSalir}
+            // Con el menú lateral a la vista, "Cerrar sesión" ya está en su pie
+            onSalir={ancho ? undefined : onSalir}
+            flotanteEnEscritorio
           />
         </View>
 

@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
 import Pantalla from "@/components/layout/Pantalla";
 import Boton from "@/components/ui/Boton";
 import CampoClave from "@/components/ui/CampoClave";
@@ -21,7 +22,7 @@ import TituloSeccion from "@/components/ui/TituloSeccion";
 import { useTelefono } from "@/hooks/useTelefono";
 import { describirError, registrarCausa } from "@/services/api/errores";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { avisar, avisarCamposConError } from "@/utils/dialogos";
+import { avisar } from "@/utils/dialogos";
 import EnlacePublico from "../enlace/EnlacePublico";
 import { ACEPTACION } from "../legal/api";
 import CasillaAutorizacion, { MENSAJE_AUTORIZACION } from "../legal/CasillaAutorizacion";
@@ -106,6 +107,7 @@ export default function RegistroEmpresaScreen() {
   const [paso, setPaso] = useState<Paso>(1);
   const [verificandoCodigo, setVerificandoCodigo] = useState(false);
   const refScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [foco] = useFocoError(refScroll);
   const refNombre = useRef<ComponentRef<typeof TextInput>>(null);
   const refCodigo = useRef<ComponentRef<typeof TextInput>>(null);
   // Campo que se enfoca al volver al paso 1 (el código si al enviar resultó estar en uso)
@@ -187,7 +189,7 @@ export default function RegistroEmpresaScreen() {
     if (paso === 1) {
       if (refConsultandoCodigo.current) return;
       if (!revisarCampos(CAMPOS_PASO_1)) {
-        avisarCamposConError();
+        foco.enfocarPrimero();
         return;
       }
       // Si el código cambia mientras se consulta, la respuesta ya no aplica: se ignora y no se
@@ -216,7 +218,7 @@ export default function RegistroEmpresaScreen() {
       // Los demás campos del paso pudieron cambiar durante la consulta: se revisan otra vez con
       // lo último escrito
       if (!revisarCampos(CAMPOS_PASO_1, refValores.current)) {
-        avisarCamposConError();
+        foco.enfocarPrimero();
         return;
       }
       setPaso(2);
@@ -224,7 +226,7 @@ export default function RegistroEmpresaScreen() {
       const camposOk = revisarCampos(CAMPOS_PASO_2);
       const contacto = whatsapp.validarOpcional();
       if (!camposOk || contacto === null) {
-        avisarCamposConError();
+        foco.enfocarPrimero();
         return;
       }
       setPaso(3);
@@ -240,7 +242,7 @@ export default function RegistroEmpresaScreen() {
     setErroresAcceso(nuevosErroresAcceso);
     setErrorAutorizacion(aceptaDatos ? null : MENSAJE_AUTORIZACION);
     if (!resultado.ok || contacto === null || hayErrores(nuevosErroresAcceso) || !aceptaDatos) {
-      avisarCamposConError();
+      foco.enfocarPrimero();
       // Lleva al primer paso que tenga algo por corregir
       if (!resultado.ok && hayErrores(soloCampos(resultado.errores, CAMPOS_PASO_1))) setPaso(1);
       else if (!resultado.ok || contacto === null) setPaso(2);
@@ -337,171 +339,173 @@ export default function RegistroEmpresaScreen() {
 
   return (
     <Pantalla cabecera={{ onVolver: atras }} refScroll={refScroll}>
-      <View style={conPanel ? styles.cuerpoAncho : null}>
-        <View style={[styles.contenedor, conPanel && styles.formulario]}>
-          <Text style={[styles.titulo, { color: colors.primaryText }]}>REGISTRA TU NEGOCIO</Text>
-          <Text style={[estilosTexto.subtitulo, styles.centrado, { color: colors.textSecondary }]}>
-            Empieza hoy tu prueba gratuita de 15 días. Los campos con * son obligatorios.
-          </Text>
-
-          <View style={styles.indicador} accessibilityLiveRegion="polite">
-            <Text style={[styles.numeroPaso, { color: colors.textSecondary }]}>
-              Paso {paso} de 3
+      <FocoErrorProvider valor={foco}>
+        <View style={conPanel ? styles.cuerpoAncho : null}>
+          <View style={[styles.contenedor, conPanel && styles.formulario]}>
+            <Text style={[styles.titulo, { color: colors.primaryText }]}>REGISTRA TU NEGOCIO</Text>
+            <Text style={[estilosTexto.subtitulo, styles.centrado, { color: colors.textSecondary }]}>
+              Empieza hoy tu prueba gratuita de 15 días. Los campos con * son obligatorios.
             </Text>
-            <Text
-              accessibilityRole="header"
-              style={[styles.nombrePaso, { color: colors.textPrimary }]}
-            >
-              {PASOS[paso - 1]}
-            </Text>
-            <View
-              accessibilityRole="progressbar"
-              accessibilityLabel="Progreso del registro"
-              accessibilityValue={{ min: 0, max: 3, now: paso, text: `Paso ${paso} de 3` }}
-              style={styles.barra}
-            >
-              {PASOS.map((nombre, i) => (
-                <View
-                  key={nombre}
-                  style={[
-                    styles.segmento,
-                    { backgroundColor: i < paso ? colors.primaryText : colors.cardBorder },
-                  ]}
-                />
-              ))}
-            </View>
-          </View>
 
-          {/* Pasos 1 y 2: siempre montado (oculto en el paso 3) para no perder listas ni estado */}
-          <View style={paso === 3 ? styles.oculto : null}>
-            <CamposEmpresa
-              valores={valores}
-              errores={errores}
-              whatsapp={whatsapp}
-              secciones={paso === 2 ? "operacion" : "negocio"}
-              refNombre={refNombre}
-              refCodigo={refCodigo}
-              sugerirCodigo
-              alEnviarCodigo={continuar}
-              onCambiar={(cambios) => {
-                setValores((v) => ({ ...v, ...cambios }));
-                setErrores((e) => sinErrores(e, camposCambiados(cambios)));
-              }}
-            />
-          </View>
-
-          {paso === 3 ? (
-            <>
-              <TituloSeccion>ACCESO DEL ADMINISTRADOR</TituloSeccion>
-              <Text style={[estilosTexto.subtitulo, styles.ayuda, { color: colors.textSecondary }]}>
-                Con tu correo o tu usuario y esta contraseña entrarás a tu panel.
+            <View style={styles.indicador} accessibilityLiveRegion="polite">
+              <Text style={[styles.numeroPaso, { color: colors.textSecondary }]}>
+                Paso {paso} de 3
               </Text>
-              {campoAcceso("correo", "Correo", {
-                inputRef: refCorreo,
-                placeholder: "ej: ejemplo@gmail.com",
-                ayuda: "Con este correo inicias sesión",
-                keyboardType: "email-address",
-                autoComplete: "email",
-                textContentType: "emailAddress",
-                maxLength: 254,
-              })}
-              {campoAcceso("usuario", "Nombre de usuario", {
-                placeholder: "ej: barberia.central",
-                ayuda: "De 4 a 20 caracteres: letras, números, punto o guion bajo",
-                autoComplete: "username-new",
-                textContentType: "username",
-                maxLength: 20,
-              })}
-              <CampoClave
-                etiqueta="Contraseña"
-                obligatorio
-                error={erroresAcceso.clave}
-                ayuda="Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial"
-                placeholder="ej: MiClave#2026"
-                autoComplete="new-password"
-                textContentType="newPassword"
-                requisitos
-                value={acceso.clave}
-                onChangeText={cambiarAcceso("clave")}
-              />
-              <CampoClave
-                etiqueta="Confirma la contraseña"
-                obligatorio
-                error={erroresAcceso.confirmacion}
-                ayuda="Escribe otra vez la misma contraseña"
-                autoComplete="new-password"
-                textContentType="newPassword"
-                confirmaDe={acceso.clave}
-                value={acceso.confirmacion}
-                onChangeText={cambiarAcceso("confirmacion")}
-                onSubmitEditing={registrar}
-              />
+              <Text
+                accessibilityRole="header"
+                style={[styles.nombrePaso, { color: colors.textPrimary }]}
+              >
+                {PASOS[paso - 1]}
+              </Text>
+              <View
+                accessibilityRole="progressbar"
+                accessibilityLabel="Progreso del registro"
+                accessibilityValue={{ min: 0, max: 3, now: paso, text: `Paso ${paso} de 3` }}
+                style={styles.barra}
+              >
+                {PASOS.map((nombre, i) => (
+                  <View
+                    key={nombre}
+                    style={[
+                      styles.segmento,
+                      { backgroundColor: i < paso ? colors.primaryText : colors.cardBorder },
+                    ]}
+                  />
+                ))}
+              </View>
+            </View>
 
-              <CasillaAutorizacion
-                aceptada={aceptaDatos}
-                error={errorAutorizacion}
-                onCambiar={(a) => {
-                  setAceptaDatos(a);
-                  if (a) setErrorAutorizacion(null);
+            {/* Pasos 1 y 2: siempre montado (oculto en el paso 3) para no perder listas ni estado */}
+            <View style={paso === 3 ? styles.oculto : null}>
+              <CamposEmpresa
+                valores={valores}
+                errores={errores}
+                whatsapp={whatsapp}
+                secciones={paso === 2 ? "operacion" : "negocio"}
+                refNombre={refNombre}
+                refCodigo={refCodigo}
+                sugerirCodigo
+                alEnviarCodigo={continuar}
+                onCambiar={(cambios) => {
+                  setValores((v) => ({ ...v, ...cambios }));
+                  setErrores((e) => sinErrores(e, camposCambiados(cambios)));
                 }}
               />
+            </View>
 
-              {/* Activo sin la casilla: al tocarlo sin marcarla se muestra MENSAJE_AUTORIZACION */}
+            {paso === 3 ? (
+              <>
+                <TituloSeccion>ACCESO DEL ADMINISTRADOR</TituloSeccion>
+                <Text style={[estilosTexto.subtitulo, styles.ayuda, { color: colors.textSecondary }]}>
+                  Con tu correo o tu usuario y esta contraseña entrarás a tu panel.
+                </Text>
+                {campoAcceso("correo", "Correo", {
+                  inputRef: refCorreo,
+                  placeholder: "ej: ejemplo@gmail.com",
+                  ayuda: "Con este correo inicias sesión",
+                  keyboardType: "email-address",
+                  autoComplete: "email",
+                  textContentType: "emailAddress",
+                  maxLength: 254,
+                })}
+                {campoAcceso("usuario", "Nombre de usuario", {
+                  placeholder: "ej: barberia.central",
+                  ayuda: "De 4 a 20 caracteres: letras, números, punto o guion bajo",
+                  autoComplete: "username-new",
+                  textContentType: "username",
+                  maxLength: 20,
+                })}
+                <CampoClave
+                  etiqueta="Contraseña"
+                  obligatorio
+                  error={erroresAcceso.clave}
+                  ayuda="Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial"
+                  placeholder="ej: MiClave#2026"
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  requisitos
+                  value={acceso.clave}
+                  onChangeText={cambiarAcceso("clave")}
+                />
+                <CampoClave
+                  etiqueta="Confirma la contraseña"
+                  obligatorio
+                  error={erroresAcceso.confirmacion}
+                  ayuda="Escribe otra vez la misma contraseña"
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  confirmaDe={acceso.clave}
+                  value={acceso.confirmacion}
+                  onChangeText={cambiarAcceso("confirmacion")}
+                  onSubmitEditing={registrar}
+                />
+
+                <CasillaAutorizacion
+                  aceptada={aceptaDatos}
+                  error={errorAutorizacion}
+                  onCambiar={(a) => {
+                    setAceptaDatos(a);
+                    if (a) setErrorAutorizacion(null);
+                  }}
+                />
+
+                {/* Activo sin la casilla: al tocarlo sin marcarla se muestra MENSAJE_AUTORIZACION */}
+                <Boton
+                  titulo={enviando ? "REGISTRANDO…" : "REGISTRAR EMPRESA"}
+                  ayuda="Crea tu negocio y empieza la prueba gratuita de 15 días"
+                  deshabilitado={enviando}
+                  onPress={registrar}
+                  style={styles.boton}
+                />
+              </>
+            ) : (
               <Boton
-                titulo={enviando ? "REGISTRANDO…" : "REGISTRAR EMPRESA"}
-                ayuda="Crea tu negocio y empieza la prueba gratuita de 15 días"
-                deshabilitado={enviando}
-                onPress={registrar}
+                titulo={verificandoCodigo ? "VERIFICANDO…" : "CONTINUAR"}
+                ayuda={`Revisa este paso y pasa a "${PASOS[paso]}"`}
+                deshabilitado={verificandoCodigo}
+                onPress={continuar}
                 style={styles.boton}
               />
-            </>
-          ) : (
-            <Boton
-              titulo={verificandoCodigo ? "VERIFICANDO…" : "CONTINUAR"}
-              ayuda={`Revisa este paso y pasa a "${PASOS[paso]}"`}
-              deshabilitado={verificandoCodigo}
-              onPress={continuar}
-              style={styles.boton}
-            />
-          )}
-          {paso > 1 ? (
-            <Boton
-              titulo="ATRÁS"
-              ayuda={`Vuelve a "${PASOS[paso - 2]}" sin perder lo escrito`}
-              variante="secundario"
-              deshabilitado={enviando}
-              onPress={atras}
-              style={styles.boton}
-            />
+            )}
+            {paso > 1 ? (
+              <Boton
+                titulo="ATRÁS"
+                ayuda={`Vuelve a "${PASOS[paso - 2]}" sin perder lo escrito`}
+                variante="secundario"
+                deshabilitado={enviando}
+                onPress={atras}
+                style={styles.boton}
+              />
+            ) : null}
+          </View>
+
+          {conPanel ? (
+            <View
+              style={[styles.panel, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}
+            >
+              <Text
+                accessibilityRole="header"
+                style={[styles.tituloPanel, { color: colors.textPrimary }]}
+              >
+                Al registrarte
+              </Text>
+              {INCLUYE.map((item) => (
+                <View key={item.titulo} style={styles.itemPanel}>
+                  <Ionicons name={item.icono} size={22} color={colors.primaryText} />
+                  <View style={styles.textoPanel}>
+                    <Text style={[styles.tituloItem, { color: colors.textPrimary }]}>
+                      {item.titulo}
+                    </Text>
+                    <Text style={[styles.detalleItem, { color: colors.textSecondary }]}>
+                      {item.texto}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
           ) : null}
         </View>
-
-        {conPanel ? (
-          <View
-            style={[styles.panel, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}
-          >
-            <Text
-              accessibilityRole="header"
-              style={[styles.tituloPanel, { color: colors.textPrimary }]}
-            >
-              Al registrarte
-            </Text>
-            {INCLUYE.map((item) => (
-              <View key={item.titulo} style={styles.itemPanel}>
-                <Ionicons name={item.icono} size={22} color={colors.primaryText} />
-                <View style={styles.textoPanel}>
-                  <Text style={[styles.tituloItem, { color: colors.textPrimary }]}>
-                    {item.titulo}
-                  </Text>
-                  <Text style={[styles.detalleItem, { color: colors.textSecondary }]}>
-                    {item.texto}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </View>
+      </FocoErrorProvider>
     </Pantalla>
   );
 }

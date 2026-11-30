@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { ComponentRef, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Tocable from "@/components/ui/Tocable";
+import { useRegistroError } from "@/hooks/useFocoError";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { TipoDocumento } from "./api";
 import AvisoPrivacidad from "./AvisoPrivacidad";
@@ -20,6 +21,9 @@ type Props = {
 export default function CasillaAutorizacion({ aceptada, onCambiar, error }: Props) {
   const { colors } = useAppTheme();
   const [abierto, setAbierto] = useState<TipoDocumento | null>(null);
+  // Sin marcar al enviar, el formulario lleva el foco a la casilla (hooks/useFocoError)
+  const refCasilla = useRef<ComponentRef<typeof View>>(null);
+  useRegistroError(refCasilla, error);
 
   const enlace = (texto: string, tipo: TipoDocumento) => (
     <Text
@@ -36,7 +40,9 @@ export default function CasillaAutorizacion({ aceptada, onCambiar, error }: Prop
       {/* La casilla y el texto con enlaces son hermanos: ningún tocable queda dentro de otro */}
       <View style={styles.fila}>
         <Tocable
+          ref={refCasilla}
           accessibilityRole="checkbox"
+          aria-invalid={Boolean(error)}
           accessibilityState={{ checked: aceptada }}
           accessibilityLabel="Autorizo el tratamiento de mis datos personales y acepto los Términos y Condiciones"
           accessibilityHint={[error ? `Error: ${error}` : null, "Toca para marcar o desmarcar"]
@@ -83,7 +89,8 @@ const styles = StyleSheet.create({
     gap: 2,
     marginTop: 6,
   },
-  casilla: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  // borderRadius: el anillo de foco sigue las esquinas redondeadas
+  casilla: { width: 44, height: 44, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   texto: { flex: 1, fontSize: 13, lineHeight: 18 },
   error: { fontSize: 12, marginBottom: 8, lineHeight: 16 },
   enlace: { fontWeight: "bold", textDecorationLine: "underline" },

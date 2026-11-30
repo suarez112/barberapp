@@ -1,6 +1,7 @@
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import BotonIcono from "@/components/ui/BotonIcono";
+import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { Suscripcion } from "../cuenta/api";
 import ListaPlanes from "./ListaPlanes";
@@ -16,11 +17,19 @@ type Props = {
 // Pantalla completa con los planes; se abre desde Mi suscripción y desde Equipo
 export default function PlanesModal({ visible, onCerrar, suscripcion, nota }: Props) {
   const { colors } = useAppTheme();
+  const refTitulo = useFocoAlAbrir(visible);
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onCerrar}>
+    // En la web el Modal es el elemento con role="dialog": su nombre accesible es el título
+    <Modal visible={visible} animationType="slide" onRequestClose={onCerrar} aria-label="Planes">
       <SafeAreaView style={[styles.pantalla, { backgroundColor: colors.bg }]}>
         <View style={styles.cabecera}>
-          <Text style={[styles.titulo, { color: colors.primaryText }]}>PLANES</Text>
+          <Text
+            ref={refTitulo}
+            accessibilityRole="header"
+            style={[styles.titulo, { color: colors.primaryText }]}
+          >
+            PLANES
+          </Text>
           <BotonIcono
             icono="close"
             tamano={26}

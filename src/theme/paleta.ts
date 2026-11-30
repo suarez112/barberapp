@@ -37,6 +37,8 @@ export type Paleta = {
   // Mensajes de error bajo los campos
   error: string;
   cardSelectedBg: string;
+  // Opción de una lista con el mouse encima: el fondo de la elegida, más tenue
+  opcionHoverBg: string;
   inputBg: string;
   bottomBarBg: string;
   // Sección elegida del menú lateral: fondo y texto (el borde es COLORES.bordeDestacado)
@@ -248,6 +250,9 @@ export const crearPaleta = (
     cardSelectedBg: esOscuro
       ? mezclar(primary, "#1E293B", 0.16)
       : mezclar(primary, "#FFFFFF", 0.25),
+    opcionHoverBg: esOscuro
+      ? mezclar(primary, "#1E293B", 0.07)
+      : mezclar(primary, "#FFFFFF", 0.1),
     inicialesBg: esOscuro ? "#334155" : "#E2E8F0",
     inicialesTexto: esOscuro ? colorLegible(primary, "#334155") : "#0F172A",
     seleccionBg: esOscuro ? "rgba(234, 179, 8, 0.16)" : primary,

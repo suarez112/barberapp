@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ComponentRef, ReactNode, useRef } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -11,8 +11,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
 import { COLORES } from "@/theme/paleta";
 import BotonIcono from "./BotonIcono";
+import { ANCHO_CENTRADA, RADIO_HOJA } from "./medidasVentana";
 
 type Props = {
   visible: boolean;
@@ -25,9 +27,6 @@ type Props = {
   children: ReactNode;
 };
 
-// Desde este ancho la ventana va centrada; en un celular sube desde abajo
-const ANCHO_CENTRADA = 600;
-
 // Ventana modal para un formulario (editar un integrante, tu perfil...). El fondo no la
 // cierra al tocarlo, para no perder lo que se llenó: se cierra con la X o con Cancelar.
 export default function VentanaFormulario({ visible, titulo, descripcion, onCerrar, ocupado = false, children }: Props) {
@@ -36,9 +35,19 @@ export default function VentanaFormulario({ visible, titulo, descripcion, onCerr
   const { width } = useWindowDimensions();
   const centrada = width >= ANCHO_CENTRADA;
   const cerrar = ocupado ? () => {} : onCerrar;
+  // Al abrir, el foco va al primer campo del formulario (o al título si no hay campos)
+  const refContenido = useRef<ComponentRef<typeof View>>(null);
+  const refTitulo = useFocoAlAbrir(visible, refContenido);
 
   return (
-    <Modal visible={visible} transparent animationType={centrada ? "fade" : "slide"} onRequestClose={cerrar}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={centrada ? "fade" : "slide"}
+      onRequestClose={cerrar}
+      // En la web el Modal es el elemento con role="dialog": su nombre accesible es el título
+      aria-label={titulo}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={[styles.raiz, centrada ? styles.raizCentrada : styles.raizHoja]}
@@ -58,7 +67,7 @@ export default function VentanaFormulario({ visible, titulo, descripcion, onCerr
         >
           {!centrada ? <View style={[styles.asa, { backgroundColor: colors.cardBorder }]} /> : null}
           <View style={styles.cabecera}>
-            <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
+            <Text ref={refTitulo} accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
               {titulo}
             </Text>
             <BotonIcono
@@ -75,10 +84,12 @@ export default function VentanaFormulario({ visible, titulo, descripcion, onCerr
           ) : null}
           <ScrollView
             keyboardShouldPersistTaps="handled"
+            style={styles.scroll}
             contentContainerStyle={styles.contenido}
-            showsVerticalScrollIndicator={false}
+            // En computador la barra deja ver que hay más abajo; en celular basta el gesto
+            showsVerticalScrollIndicator={centrada}
           >
-            {children}
+            <View ref={refContenido}>{children}</View>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -92,11 +103,18 @@ const styles = StyleSheet.create({
   raizCentrada: { justifyContent: "center", alignItems: "center", padding: 24 },
   fondo: { ...StyleSheet.absoluteFill },
   ventana: { borderWidth: 1, paddingHorizontal: 16 },
-  hoja: { maxHeight: "92%", borderTopLeftRadius: 20, borderTopRightRadius: 20, borderBottomWidth: 0, paddingTop: 8 },
-  centrada: { width: "100%", maxWidth: 520, maxHeight: "90%", borderRadius: 14, paddingTop: 12, paddingHorizontal: 20 },
+  hoja: { maxHeight: "92%", borderTopLeftRadius: RADIO_HOJA, borderTopRightRadius: RADIO_HOJA, borderBottomWidth: 0, paddingTop: 8 },
+  // Usa todo el alto disponible (raizCentrada ya deja 24 px de margen): con "90%" el área con
+  // scroll era más baja que el formulario y el último campo quedaba cortado contra el borde
+  centrada: { width: "100%", maxWidth: 520, maxHeight: "100%", borderRadius: 14, paddingTop: 12, paddingHorizontal: 20 },
   asa: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 4 },
   cabecera: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   titulo: { fontSize: 20, fontWeight: "bold", flex: 1 },
   descripcion: { fontSize: 13, lineHeight: 18, marginBottom: 8 },
-  contenido: { paddingTop: 8, paddingBottom: 8 },
+  // El área con scroll recorta lo que sobresale: sin este margen se cortaban las esquinas de
+  // los campos que tocan el borde y el anillo rojo de error. Se extiende 4 px sobre el relleno
+  // de la ventana y los devuelve como relleno: los campos quedan donde estaban.
+  scroll: { marginHorizontal: -4 },
+  // Espacio al final: los botones no quedan pegados al borde inferior al bajar del todo
+  contenido: { paddingTop: 8, paddingBottom: 16, paddingHorizontal: 4 },
 });
