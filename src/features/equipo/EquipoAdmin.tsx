@@ -1,3 +1,4 @@
+import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
 import FotoBarbero from "@/components/FotoBarbero";
 import Cuadricula from "@/components/layout/Cuadricula";
 import Boton from "@/components/ui/Boton";
@@ -18,7 +19,7 @@ import { COLORES } from "@/theme/paleta";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { Barbero, RolEquipo } from "@/types";
 import { claveValida, MENSAJE_CLAVE } from "@/utils/clave";
-import { avisar, avisarCamposConError, confirmar } from "@/utils/dialogos";
+import { avisar, confirmar } from "@/utils/dialogos";
 import { FotoElegida } from "@/utils/imagenes";
 import { useRef, useState } from "react";
 import {
@@ -131,6 +132,7 @@ export default function EquipoAdmin({
     editar,
     reiniciar,
   } = useFormularioEdicion(VACIO, aCampos);
+  const [foco] = useFocoError();
   const [verPlanes, setVerPlanes] = useState(false);
   const [guardando, setGuardando] = useState(false);
   // Evita dos guardados seguidos (dos toques rápidos llegan antes de que cambie el estado)
@@ -223,7 +225,7 @@ export default function EquipoAdmin({
     };
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0) {
-      avisarCamposConError();
+      foco.enfocarPrimero();
       return;
     }
 
@@ -332,7 +334,7 @@ ${AVISO_SIN_REEMBOLSO}`,
       : {};
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0) {
-      avisarCamposConError();
+      foco.enfocarPrimero();
       return;
     }
 
@@ -541,170 +543,50 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
       />
 
       {/* Crear y editar en una ventana: la lista de abajo no se mueve */}
-      <VentanaFormulario
-        visible={abierto}
-        titulo={
-          editandoMiPerfil
-            ? "Mi perfil"
-            : enEdicion
-              ? `Editar a ${enEdicion.nombre}`
-              : "Nuevo integrante"
-        }
-        descripcion={
-          editandoMiPerfil
-            ? "Tú · Administrador. Tu usuario y tu contraseña son los de tu cuenta."
-            : enEdicion
-              ? undefined
-              : "Entrará a la app con el usuario y la contraseña que le pongas."
-        }
-        ocupado={guardando}
-        onCerrar={cerrar}
-      >
-        {fotoEdicion ? (
-          <View style={styles.fotoEdicion}>
-            <FotoBarbero
-              nombre={fotoEdicion.nombre}
-              foto={fotoEdicion.foto}
-              color={colors.primaryText}
-              size={88}
-              editable
-              onCambiar={(foto) => cambiarFoto(fotoEdicion, foto)}
-            />
-            <Text
-              style={[
-                styles.ayuda,
-                styles.flex,
-                { color: colors.textSecondary },
-              ]}
-            >
-              Toca la foto para cambiarla: es la que ven los clientes al
-              reservar.
-            </Text>
-          </View>
-        ) : null}
-
-        {editandoMiPerfil ? (
-          <View
-            style={[
-              styles.interruptor,
-              {
-                backgroundColor: colors.inputBg,
-                borderColor: colors.cardBorder,
-              },
-            ]}
-          >
-            <View style={styles.flex}>
+      <FocoErrorProvider valor={foco}>
+        <VentanaFormulario
+          visible={abierto}
+          titulo={
+            editandoMiPerfil
+              ? "Mi perfil"
+              : enEdicion
+                ? `Editar a ${enEdicion.nombre}`
+                : "Nuevo integrante"
+          }
+          descripcion={
+            editandoMiPerfil
+              ? "Tú · Administrador. Tu usuario y tu contraseña son los de tu cuenta."
+              : enEdicion
+                ? undefined
+                : "Entrará a la app con el usuario y la contraseña que le pongas."
+          }
+          ocupado={guardando}
+          onCerrar={cerrar}
+        >
+          {fotoEdicion ? (
+            <View style={styles.fotoEdicion}>
+              <FotoBarbero
+                nombre={fotoEdicion.nombre}
+                foto={fotoEdicion.foto}
+                color={colors.primaryText}
+                size={88}
+                editable
+                onCambiar={(foto) => cambiarFoto(fotoEdicion, foto)}
+              />
               <Text
-                style={[styles.textoInterruptor, { color: colors.textPrimary }]}
+                style={[
+                  styles.ayuda,
+                  styles.flex,
+                  { color: colors.textSecondary },
+                ]}
               >
-                Yo también atiendo clientes
-              </Text>
-              <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
-                {campos.atiendeClientes
-                  ? `Apareces al reservar y recibes citas.${PAGOS_EN_APP ? " Cuentas como un profesional en tu cobro." : ""}`
-                  : `No apareces al reservar.${PAGOS_EN_APP ? " No cuentas en tu cobro." : ""}`}
+                Toca la foto para cambiarla: es la que ven los clientes al
+                reservar.
               </Text>
             </View>
-            <Switch
-              accessibilityLabel="Yo también atiendo clientes"
-              accessibilityHint="Si está activo, apareces como profesional al reservar y recibes citas"
-              value={campos.atiendeClientes}
-              onValueChange={cambiar("atiendeClientes")}
-              trackColor={{ true: colors.primary, false: colors.cardBorder }}
-              thumbColor={COLORES.blanco}
-            />
-          </View>
-        ) : null}
+          ) : null}
 
-        {editandoMiPerfil && !miPerfil && !campos.atiendeClientes ? (
-          <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
-            Activa &quot;Yo también atiendo clientes&quot; para tener foto,
-            especialidad y comisión.
-          </Text>
-        ) : (
-          <CampoTexto
-            etiqueta="Nombre completo"
-            obligatorio
-            error={errores.nombre}
-            ayuda={
-              editandoMiPerfil
-                ? "Tu nombre como lo verán los clientes al reservar"
-                : "Nombre del integrante como lo verán los clientes"
-            }
-            placeholder="ej: Carlos Gómez"
-            autoCapitalize="words"
-            autoComplete="off"
-            maxLength={100}
-            value={campos.nombre}
-            onChangeText={cambiar("nombre")}
-          />
-        )}
-
-        {!editandoMiPerfil ? (
-          <>
-            <CampoTexto
-              etiqueta="Usuario para ingresar"
-              obligatorio
-              error={errores.usuario}
-              ayuda="Con este usuario y su contraseña entrará a la app"
-              placeholder="ej: carlos.gomez"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-              maxLength={50}
-              value={campos.usuario}
-              onChangeText={cambiar("usuario")}
-            />
-            <CampoClave
-              etiqueta={enEdicion ? "Nueva contraseña" : "Contraseña"}
-              obligatorio={!enEdicion}
-              error={errores.clave}
-              ayuda={
-                enEdicion
-                  ? "Déjala vacía para no cambiarla. Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial"
-                  : "Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial"
-              }
-              placeholder={
-                enEdicion ? "ej: vacía = no cambiar" : "ej: MiClave#2026"
-              }
-              autoComplete="off"
-              textContentType="newPassword"
-              // Al editar, vacía no cambia nada: los requisitos aparecen al escribir
-              requisitos={!enEdicion || !!campos.clave}
-              value={campos.clave}
-              onChangeText={cambiar("clave")}
-            />
-            {puedeRoles ? (
-              <>
-                <Desplegable
-                  etiqueta="Rol"
-                  ayuda="Administrador maneja todo el negocio; Empleado solo su agenda y su cartera"
-                  titulo="Rol"
-                  placeholder="Rol"
-                  opciones={ROLES}
-                  valor={campos.rol}
-                  // Nadie se quita a sí mismo el rol de administrador
-                  deshabilitado={enEdicion ? soyYo(enEdicion.id) : false}
-                  onCambiar={(rol) => {
-                    cambiar("rol")(rol);
-                    // En un integrante nuevo, el interruptor sigue el valor por defecto del rol
-                    if (!enEdicion)
-                      cambiar("atiendeClientes")(atiendePorDefecto(rol));
-                  }}
-                />
-                <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
-                  {campos.rol === "admin"
-                    ? "Administrador: maneja todo el negocio, igual que la cuenta de la empresa."
-                    : "Empleado: solo ve su agenda y su cartera."}
-                </Text>
-              </>
-            ) : (
-              <FuncionBloqueada
-                funcion="roles"
-                nombre="Roles de administrador y empleado"
-                detalle="Mientras tanto, todos los integrantes son empleados."
-              />
-            )}
+          {editandoMiPerfil ? (
             <View
               style={[
                 styles.interruptor,
@@ -716,80 +598,204 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
             >
               <View style={styles.flex}>
                 <Text
-                  style={[
-                    styles.textoInterruptor,
-                    { color: colors.textPrimary },
-                  ]}
+                  style={[styles.textoInterruptor, { color: colors.textPrimary }]}
                 >
-                  Atiende clientes
+                  Yo también atiendo clientes
                 </Text>
                 <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
                   {campos.atiendeClientes
-                    ? "Aparece al reservar y recibe citas."
-                    : "No aparece al reservar."}
+                    ? `Apareces al reservar y recibes citas.${PAGOS_EN_APP ? " Cuentas como un profesional en tu cobro." : ""}`
+                    : `No apareces al reservar.${PAGOS_EN_APP ? " No cuentas en tu cobro." : ""}`}
                 </Text>
               </View>
               <Switch
-                accessibilityLabel="Atiende clientes"
-                accessibilityHint="Si está activo, aparece al reservar y recibe citas"
+                accessibilityLabel="Yo también atiendo clientes"
+                accessibilityHint="Si está activo, apareces como profesional al reservar y recibes citas"
                 value={campos.atiendeClientes}
                 onValueChange={cambiar("atiendeClientes")}
-                trackColor={{ true: colors.primary, false: colors.cardBorder }}
+                trackColor={{ true: colors.primary, false: colors.inputBorder }}
                 thumbColor={COLORES.blanco}
+                {...({ activeThumbColor: COLORES.blanco } as any)}
               />
             </View>
-          </>
-        ) : null}
+          ) : null}
 
-        {!editandoMiPerfil || miPerfil || campos.atiendeClientes ? (
-          <>
+          {editandoMiPerfil && !miPerfil && !campos.atiendeClientes ? (
+            <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
+              Activa &quot;Yo también atiendo clientes&quot; para tener foto,
+              especialidad y comisión.
+            </Text>
+          ) : (
             <CampoTexto
-              etiqueta="Especialidad (opcional)"
-              ayuda="Lo que mejor hace, se muestra a los clientes"
-              placeholder="ej: Colorimetría · Manicure"
-              autoCapitalize="sentences"
+              etiqueta="Nombre completo"
+              obligatorio
+              error={errores.nombre}
+              ayuda={
+                editandoMiPerfil
+                  ? "Tu nombre como lo verán los clientes al reservar"
+                  : "Nombre del integrante como lo verán los clientes"
+              }
+              placeholder="ej: Carlos Gómez"
+              autoCapitalize="words"
+              autoComplete="off"
               maxLength={100}
-              value={campos.especialidad}
-              onChangeText={cambiar("especialidad")}
+              value={campos.nombre}
+              onChangeText={cambiar("nombre")}
             />
-            {puedeComisiones ? (
-              <CampoTexto
-                etiqueta={editandoMiPerfil ? "Tu comisión (%)" : "Comisión (%)"}
-                error={errores.porcentaje}
-                ayuda={
-                  editandoMiPerfil
-                    ? "Porcentaje de cada servicio que ganas tú, de 0 a 100. Vacío = 50"
-                    : "Porcentaje de cada servicio que gana el integrante, de 0 a 100. Vacío = 50"
-                }
-                placeholder="ej: 50"
-                keyboardType="numeric"
-                maxLength={3}
-                value={campos.porcentaje}
-                onChangeText={cambiar("porcentaje")}
-              />
-            ) : (
-              <FuncionBloqueada
-                funcion="comisiones"
-                nombre="Comisiones y pago a profesionales"
-                detalle="Mientras tanto, la comisión de cada integrante queda en el valor inicial (50 %)."
-              />
-            )}
-          </>
-        ) : null}
+          )}
 
-        <BotonesFormulario
-          tituloGuardar={enEdicion ? "GUARDAR CAMBIOS" : "REGISTRAR INTEGRANTE"}
-          ayudaGuardar={
-            editandoMiPerfil
-              ? "Guarda tu perfil de profesional"
-              : enEdicion
-                ? "Guarda los cambios del integrante"
-                : "Agrega al integrante al equipo"
-          }
-          onGuardar={guardar}
-          onCancelar={guardando ? () => {} : cerrar}
-        />
-      </VentanaFormulario>
+          {!editandoMiPerfil ? (
+            <>
+              <CampoTexto
+                etiqueta="Usuario para ingresar"
+                obligatorio
+                error={errores.usuario}
+                ayuda="Con este usuario y su contraseña entrará a la app"
+                placeholder="ej: carlos.gomez"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                maxLength={50}
+                value={campos.usuario}
+                onChangeText={cambiar("usuario")}
+              />
+              <CampoClave
+                etiqueta={enEdicion ? "Nueva contraseña" : "Contraseña"}
+                obligatorio={!enEdicion}
+                error={errores.clave}
+                ayuda={
+                  enEdicion
+                    ? "Déjala vacía para no cambiarla. Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial"
+                    : "Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial"
+                }
+                placeholder={
+                  enEdicion ? "ej: vacía = no cambiar" : "ej: MiClave#2026"
+                }
+                autoComplete="off"
+                textContentType="newPassword"
+                // Al editar, vacía no cambia nada: los requisitos aparecen al escribir
+                requisitos={!enEdicion || !!campos.clave}
+                value={campos.clave}
+                onChangeText={cambiar("clave")}
+              />
+              {puedeRoles ? (
+                <>
+                  <Desplegable
+                    etiqueta="Rol"
+                    ayuda="Administrador maneja todo el negocio; Empleado solo su agenda y su cartera"
+                    titulo="Rol"
+                    placeholder="Rol"
+                    opciones={ROLES}
+                    valor={campos.rol}
+                    // Nadie se quita a sí mismo el rol de administrador
+                    deshabilitado={enEdicion ? soyYo(enEdicion.id) : false}
+                    onCambiar={(rol) => {
+                      cambiar("rol")(rol);
+                      // En un integrante nuevo, el interruptor sigue el valor por defecto del rol
+                      if (!enEdicion)
+                        cambiar("atiendeClientes")(atiendePorDefecto(rol));
+                    }}
+                  />
+                  <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
+                    {campos.rol === "admin"
+                      ? "Administrador: maneja todo el negocio, igual que la cuenta de la empresa."
+                      : "Empleado: solo ve su agenda y su cartera."}
+                  </Text>
+                </>
+              ) : (
+                <FuncionBloqueada
+                  funcion="roles"
+                  nombre="Roles de administrador y empleado"
+                  detalle="Mientras tanto, todos los integrantes son empleados."
+                />
+              )}
+              <View
+                style={[
+                  styles.interruptor,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.cardBorder,
+                  },
+                ]}
+              >
+                <View style={styles.flex}>
+                  <Text
+                    style={[
+                      styles.textoInterruptor,
+                      { color: colors.textPrimary },
+                    ]}
+                  >
+                    Atiende clientes
+                  </Text>
+                  <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
+                    {campos.atiendeClientes
+                      ? "Aparece al reservar y recibe citas."
+                      : "No aparece al reservar."}
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel="Atiende clientes"
+                  accessibilityHint="Si está activo, aparece al reservar y recibe citas"
+                  value={campos.atiendeClientes}
+                  onValueChange={cambiar("atiendeClientes")}
+                  trackColor={{ true: colors.primary, false: colors.inputBorder }}
+                  thumbColor={COLORES.blanco}
+                  {...({ activeThumbColor: COLORES.blanco } as any)}
+                />
+              </View>
+            </>
+          ) : null}
+
+          {!editandoMiPerfil || miPerfil || campos.atiendeClientes ? (
+            <>
+              <CampoTexto
+                etiqueta="Especialidad (opcional)"
+                ayuda="Lo que mejor hace, se muestra a los clientes"
+                placeholder="ej: Colorimetría · Manicure"
+                autoCapitalize="sentences"
+                maxLength={100}
+                value={campos.especialidad}
+                onChangeText={cambiar("especialidad")}
+              />
+              {puedeComisiones ? (
+                <CampoTexto
+                  etiqueta={editandoMiPerfil ? "Tu comisión (%)" : "Comisión (%)"}
+                  error={errores.porcentaje}
+                  ayuda={
+                    editandoMiPerfil
+                      ? "Porcentaje de cada servicio que ganas tú, de 0 a 100. Vacío = 50"
+                      : "Porcentaje de cada servicio que gana el integrante, de 0 a 100. Vacío = 50"
+                  }
+                  placeholder="ej: 50"
+                  keyboardType="numeric"
+                  maxLength={3}
+                  value={campos.porcentaje}
+                  onChangeText={cambiar("porcentaje")}
+                />
+              ) : (
+                <FuncionBloqueada
+                  funcion="comisiones"
+                  nombre="Comisiones y pago a profesionales"
+                  detalle="Mientras tanto, la comisión de cada integrante queda en el valor inicial (50 %)."
+                />
+              )}
+            </>
+          ) : null}
+
+          <BotonesFormulario
+            tituloGuardar={enEdicion ? "GUARDAR CAMBIOS" : "REGISTRAR INTEGRANTE"}
+            ayudaGuardar={
+              editandoMiPerfil
+                ? "Guarda tu perfil de profesional"
+                : enEdicion
+                  ? "Guarda los cambios del integrante"
+                  : "Agrega al integrante al equipo"
+            }
+            onGuardar={guardar}
+            onCancelar={guardando ? () => {} : cerrar}
+          />
+        </VentanaFormulario>
+      </FocoErrorProvider>
 
       <PrivacidadTelefonos token={token} />
 

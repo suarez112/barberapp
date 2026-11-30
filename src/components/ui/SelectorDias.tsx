@@ -23,6 +23,7 @@ import {
   sumarMeses,
 } from "../../utils/fechas";
 import Tocable from "./Tocable";
+import { RADIO_SELECCION } from "./medidasVentana";
 
 type Props = {
   seleccionado: Dia;
@@ -141,9 +142,10 @@ export default function SelectorDias({
               accessibilityHint="Elige este día"
               style={[
                 styles.dia,
+                // Sin elegir: borde con al menos 3:1 contra el fondo
                 {
                   backgroundColor: colors.cardBg,
-                  borderColor: colors.cardBorder,
+                  borderColor: colors.inputBorder,
                 },
                 esSel && {
                   borderColor: colors.primary,
@@ -201,7 +203,7 @@ const styles = StyleSheet.create({
   dia: {
     width: 60,
     height: 75,
-    borderRadius: 8,
+    borderRadius: RADIO_SELECCION,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

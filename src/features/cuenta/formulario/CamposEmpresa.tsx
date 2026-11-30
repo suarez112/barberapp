@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { ComponentRef, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -14,6 +14,7 @@ import CampoTexto, { PropsCampo, RefCampo } from "@/components/ui/CampoTexto";
 import Desplegable from "@/components/ui/Desplegable";
 import Tocable from "@/components/ui/Tocable";
 import TituloSeccion from "@/components/ui/TituloSeccion";
+import { useRegistroError } from "@/hooks/useFocoError";
 import type { EstadoTelefono } from "@/hooks/useTelefono";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
@@ -103,6 +104,9 @@ export default function CamposEmpresa({
   const { departamentos, error: errorUbicaciones, reintentar } = useUbicaciones();
   const estadoCodigo = useCodigoDisponible(valores.codigoAcceso, codigoActual);
   const { categorias, error: errorCategorias, reintentar: reintentarCategorias } = useCategorias();
+  // El error del horario no es un campo: al enviar, el foco va a su mensaje (hooks/useFocoError)
+  const refErrorHorario = useRef<ComponentRef<typeof Text>>(null);
+  useRegistroError(refErrorHorario, errores.horario);
   // La categoría actual siempre se ofrece, aunque ya no esté activa
   const opcionesCategoria = (categorias ?? []).map((c) => ({ valor: c.nombre, etiqueta: c.nombre }));
   if (valores.categoria && !opcionesCategoria.some((o) => o.valor === valores.categoria)) {
@@ -227,7 +231,6 @@ export default function CamposEmpresa({
           error={errores.categoria}
           ayuda="Elige qué tipo de negocio es"
           placeholder="Elige la categoría"
-          buscable
           opciones={opcionesCategoria}
           valor={valores.categoria || null}
           onCambiar={(nombre) => onCambiar({ categoria: nombre })}
@@ -315,11 +318,11 @@ export default function CamposEmpresa({
         <>
           <Desplegable
             etiqueta="Departamento"
+            buscable
             obligatorio
             error={errores.departamento}
             ayuda="Abre la lista de departamentos de Colombia"
             placeholder="Elige el departamento"
-            buscable
             opciones={departamentos.map((d) => ({ valor: d.nombre, etiqueta: d.nombre }))}
             valor={valores.departamento}
             onCambiar={(nombre) =>
@@ -330,11 +333,11 @@ export default function CamposEmpresa({
           />
           <Desplegable
             etiqueta="Municipio"
+            buscable
             obligatorio
             error={errores.ciudad}
             ayuda={departamento ? "Abre la lista de municipios" : "Primero elige el departamento"}
             placeholder={departamento ? "Elige el municipio" : "Primero elige el departamento"}
-            buscable
             deshabilitado={!departamento}
             opciones={(departamento?.municipios ?? []).map((m) => ({
               valor: m.nombre,
@@ -362,7 +365,11 @@ export default function CamposEmpresa({
 
       <TituloSeccion>HORARIO DE ATENCIÓN</TituloSeccion>
       {errores.horario ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.ayuda, { color: colors.error }]}>
+        <Text
+          ref={refErrorHorario}
+          accessibilityLiveRegion="polite"
+          style={[styles.ayuda, { color: colors.error }]}
+        >
           {errores.horario}
         </Text>
       ) : null}
@@ -443,8 +450,9 @@ export default function CamposEmpresa({
                     accessibilityHint="Abre o cierra el negocio este día"
                     value={d.abierto}
                     onValueChange={(abierto) => cambiarDia(dia, { abierto })}
-                    trackColor={{ true: colors.primary, false: colors.cardBorder }}
+                    trackColor={{ true: colors.primary, false: colors.inputBorder }}
                     thumbColor={COLORES.blanco}
+                    {...({ activeThumbColor: COLORES.blanco } as any)}
                   />
                 </View>
                 {d.abierto

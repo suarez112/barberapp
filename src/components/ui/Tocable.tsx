@@ -1,7 +1,13 @@
-import { Platform, Pressable, PressableProps, StyleSheet } from "react-native";
+import { ComponentRef, Ref } from "react";
+import { Platform, Pressable, PressableProps, StyleSheet, View } from "react-native";
 
 // Pressable con retroalimentación táctil (escala + opacidad) y hover en web.
-export default function Tocable({ style, disabled, ...props }: PressableProps) {
+// ref llega al Pressable (ej. para llevarle el foco)
+export default function Tocable({
+  style,
+  disabled,
+  ...props
+}: PressableProps & { ref?: Ref<ComponentRef<typeof View>> }) {
   return (
     <Pressable
       {...props}

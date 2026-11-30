@@ -1,4 +1,4 @@
-import { ComponentRef, ReactNode, Ref, useState } from "react";
+import { ComponentRef, ReactNode, Ref, useImperativeHandle, useRef, useState } from "react";
 import {
   Platform,
   StyleProp,
@@ -10,6 +10,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
+import { useRegistroError } from "@/hooks/useFocoError";
 import { useAppTheme } from "../../theme/ThemeProvider";
 
 // Referencia al TextInput de un campo (ej. para enfocarlo con .focus())
@@ -73,6 +74,11 @@ export default function CampoTexto({
 }: PropsCampo) {
   const { colors } = useAppTheme();
   const [enfocado, setEnfocado] = useState(false);
+  // Con error, el formulario puede llevar el foco aquí al enviar (hooks/useFocoError)
+  const refInterna = useRef<ComponentRef<typeof TextInput> | null>(null);
+  useRegistroError(refInterna, error);
+  // inputRef (si lo pasan) recibe el mismo TextInput
+  useImperativeHandle(inputRef, () => refInterna.current as ComponentRef<typeof TextInput>, []);
   // Android pone el cursor al inicio del placeholder aunque esté centrado:
   // mientras se escribe en un campo centrado vacío, el ejemplo se oculta
   const ocultarEjemplo = centrado && enfocado && !props.value;
@@ -99,13 +105,16 @@ export default function CampoTexto({
           },
           // El borde de enfoque va en la caja entera (con el ojo, la bandera o el "$" adentro)
           error || enfocado ? styles.cajaResaltada : null,
+          // Con error el borde ya es rojo: al enfocar se suma un anillo rojo por fuera para
+          // distinguir el campo activo (sin cambiar el tamaño de la caja)
+          error && enfocado ? { boxShadow: `0 0 0 2px ${colors.error}` } : null,
           multiline ? styles.cajaMultilinea : styles.cajaUnaLinea,
           !editable && styles.bloqueado,
         ]}
       >
         {izquierda}
         <TextInput
-          ref={inputRef}
+          ref={refInterna}
           accessibilityLabel={
             obligatorio ? `${etiqueta}, obligatorio` : etiqueta
           }

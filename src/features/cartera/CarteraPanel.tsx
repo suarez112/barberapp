@@ -11,6 +11,7 @@ import ProyeccionCartera, { PeriodoActual } from "./ProyeccionCartera";
 import TableroCartera from "./TableroCartera";
 import { useCartera } from "./useCartera";
 import IconoEnLinea from "@/components/ui/IconoEnLinea";
+import { MARGEN_SELECCION, RADIO_CONTENEDOR, RADIO_SELECCION } from "@/components/ui/medidasVentana";
 
 type Periodo = "DIARIO" | "SEMANAL" | "MENSUAL";
 
@@ -231,16 +232,16 @@ const s = StyleSheet.create({
   },
   segmento: {
     flexDirection: "row",
-    borderRadius: 8,
+    borderRadius: RADIO_CONTENEDOR,
     borderWidth: 1,
-    padding: 4,
+    padding: MARGEN_SELECCION,
     marginBottom: 12,
   },
   btnSegmento: {
     flex: 1,
     minHeight: 44,
     justifyContent: "center",
-    borderRadius: 6,
+    borderRadius: RADIO_SELECCION,
     alignItems: "center",
   },
   textoSegmento: { fontSize: 12, fontWeight: "bold" },

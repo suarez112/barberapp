@@ -1,5 +1,6 @@
+import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
 import Cuadricula from "@/components/layout/Cuadricula";
-import Acordeon from "@/components/ui/Acordeon";
+import Boton from "@/components/ui/Boton";
 import BotonesFormulario from "@/components/ui/BotonesFormulario";
 import BotonIcono from "@/components/ui/BotonIcono";
 import CampoPrecio from "@/components/ui/CampoPrecio";
@@ -10,11 +11,12 @@ import TarjetaFila from "@/components/ui/TarjetaFila";
 import TextoInfo from "@/components/ui/TextoInfo";
 import TituloSeccion from "@/components/ui/TituloSeccion";
 import Tocable from "@/components/ui/Tocable";
+import VentanaFormulario from "@/components/ui/VentanaFormulario";
 import ZonaFoto from "@/components/ui/ZonaFoto";
 import { useFormularioEdicion } from "@/hooks/useFormularioEdicion";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { Producto } from "@/types";
-import { avisar, avisarCamposConError, confirmar } from "@/utils/dialogos";
+import { avisar, confirmar } from "@/utils/dialogos";
 import { formatearPesos, leerPrecio } from "@/utils/formato";
 import { elegirFoto, FotoElegida } from "@/utils/imagenes";
 import { Ionicons } from "@expo/vector-icons";
@@ -75,6 +77,7 @@ export default function ProductosAdmin({ token }: { token: string }) {
     editar,
     reiniciar,
   } = useFormularioEdicion(VACIO, aCampos);
+  const [foco] = useFocoError();
 
   const cargar = useCallback(
     () =>
@@ -121,7 +124,7 @@ export default function ProductosAdmin({ token }: { token: string }) {
     };
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0) {
-      avisarCamposConError();
+      foco.enfocarPrimero();
       return;
     }
     if (guardando) return;
@@ -179,91 +182,100 @@ export default function ProductosAdmin({ token }: { token: string }) {
 
   return (
     <View>
-      <Acordeon
-        titulo={enEdicion ? "EDITANDO PRODUCTO" : "AGREGAR NUEVO PRODUCTO"}
-        icono={enEdicion ? "create-outline" : "add-circle-outline"}
-        abierto={abierto}
-        onAlternar={alternar}
-        style={styles.acordeon}
-      >
-        <ZonaFoto
-          etiqueta="Elegir foto del producto"
-          ayuda="Abre tu galería para elegir una foto (opcional)"
-          onPress={elegir}
-          style={styles.foto}
+      <Boton
+        titulo="AGREGAR NUEVO PRODUCTO"
+        ayuda="Abre una ventana para agregar un producto al catálogo"
+        onPress={alternar}
+        style={styles.nuevo}
+      />
+
+      {/* Crear y editar en una ventana, como en Equipo: la lista de abajo no se mueve */}
+      <FocoErrorProvider valor={foco}>
+        <VentanaFormulario
+          visible={abierto}
+          titulo={enEdicion ? `Editar ${enEdicion.nombre}` : "Nuevo producto"}
+          ocupado={guardando}
+          onCerrar={reiniciar}
         >
-          {fotoMostrada ? (
-            <FotoImagen uri={fotoMostrada} style={styles.llenar} />
-          ) : undefined}
-        </ZonaFoto>
-        {fotoMostrada ? (
-          <Tocable
-            accessibilityRole="button"
-            accessibilityLabel="Quitar foto"
-            accessibilityHint="El producto quedará sin foto al guardar"
-            onPress={quitarFoto}
-            style={styles.botonQuitar}
+          <ZonaFoto
+            etiqueta="Elegir foto del producto"
+            ayuda="Abre tu galería para elegir una foto (opcional)"
+            onPress={elegir}
+            style={styles.foto}
           >
-            <Text style={[styles.quitarFoto, { color: colors.peligroTexto }]}>
-              Quitar foto
-            </Text>
-          </Tocable>
-        ) : null}
-        <CampoTexto
-          etiqueta="Nombre del producto"
-          obligatorio
-          error={errores.nombre}
-          ayuda="Así lo verán los clientes en el catálogo"
-          placeholder="ej: Cera para cabello"
-          autoCapitalize="sentences"
-          maxLength={100}
-          value={campos.nombre}
-          onChangeText={cambiar("nombre")}
-        />
-        <CampoPrecio
-          etiqueta="Precio"
-          obligatorio
-          error={errores.precio}
-          ayuda="En pesos, sin centavos"
-          placeholder="ej: 25.000"
-          value={campos.precio}
-          onChangeText={cambiar("precio")}
-        />
-        <CampoTexto
-          etiqueta="Descripción (opcional)"
-          ayuda="Detalles del producto para los clientes"
-          placeholder="ej: Fijación fuerte, 100 g"
-          autoCapitalize="sentences"
-          maxLength={300}
-          value={campos.descripcion}
-          onChangeText={cambiar("descripcion")}
-          multiline
-        />
-        {guardando && campos.fotoNueva ? (
-          <View style={styles.subiendo} accessibilityLiveRegion="polite">
-            <ActivityIndicator color={colors.primaryText} />
-            <Text style={{ color: colors.textSecondary }}>
-              Subiendo la foto…
-            </Text>
-          </View>
-        ) : null}
-        <BotonesFormulario
-          tituloGuardar={
-            guardando
-              ? "GUARDANDO…"
-              : enEdicion
-                ? "GUARDAR CAMBIOS"
-                : "AGREGAR PRODUCTO"
-          }
-          ayudaGuardar={
-            enEdicion
-              ? "Guarda los cambios del producto"
-              : "Agrega el producto al catálogo"
-          }
-          onGuardar={guardar}
-          onCancelar={reiniciar}
-        />
-      </Acordeon>
+            {fotoMostrada ? (
+              <FotoImagen uri={fotoMostrada} style={styles.llenar} />
+            ) : undefined}
+          </ZonaFoto>
+          {fotoMostrada ? (
+            <Tocable
+              accessibilityRole="button"
+              accessibilityLabel="Quitar foto"
+              accessibilityHint="El producto quedará sin foto al guardar"
+              onPress={quitarFoto}
+              style={styles.botonQuitar}
+            >
+              <Text style={[styles.quitarFoto, { color: colors.peligroTexto }]}>
+                Quitar foto
+              </Text>
+            </Tocable>
+          ) : null}
+          <CampoTexto
+            etiqueta="Nombre del producto"
+            obligatorio
+            error={errores.nombre}
+            ayuda="Así lo verán los clientes en el catálogo"
+            placeholder="ej: Cera para cabello"
+            autoCapitalize="sentences"
+            maxLength={100}
+            value={campos.nombre}
+            onChangeText={cambiar("nombre")}
+          />
+          <CampoPrecio
+            etiqueta="Precio"
+            obligatorio
+            error={errores.precio}
+            ayuda="En pesos, sin centavos"
+            placeholder="ej: 25.000"
+            value={campos.precio}
+            onChangeText={cambiar("precio")}
+          />
+          <CampoTexto
+            etiqueta="Descripción (opcional)"
+            ayuda="Detalles del producto para los clientes"
+            placeholder="ej: Fijación fuerte, 100 g"
+            autoCapitalize="sentences"
+            maxLength={300}
+            value={campos.descripcion}
+            onChangeText={cambiar("descripcion")}
+            multiline
+          />
+          {guardando && campos.fotoNueva ? (
+            <View style={styles.subiendo} accessibilityLiveRegion="polite">
+              <ActivityIndicator color={colors.primaryText} />
+              <Text style={{ color: colors.textSecondary }}>
+                Subiendo la foto…
+              </Text>
+            </View>
+          ) : null}
+          <BotonesFormulario
+            tituloGuardar={
+              guardando
+                ? "GUARDANDO…"
+                : enEdicion
+                  ? "GUARDAR CAMBIOS"
+                  : "AGREGAR PRODUCTO"
+            }
+            ayudaGuardar={
+              enEdicion
+                ? "Guarda los cambios del producto"
+                : "Agrega el producto al catálogo"
+            }
+            onGuardar={guardar}
+            onCancelar={guardando ? () => {} : reiniciar}
+          />
+        </VentanaFormulario>
+      </FocoErrorProvider>
 
       <TituloSeccion style={styles.tituloLista}>
         PRODUCTOS ACTIVOS ({productos.length})
@@ -309,7 +321,7 @@ export default function ProductosAdmin({ token }: { token: string }) {
                 icono="create-outline"
                 color={colors.primaryText}
                 etiqueta={`Editar ${p.nombre}`}
-                ayuda="Abre el producto en el formulario de arriba"
+                ayuda="Abre el producto en una ventana para editarlo"
                 onPress={() => editar(p)}
               />
               <BotonIcono
@@ -328,7 +340,7 @@ export default function ProductosAdmin({ token }: { token: string }) {
 }
 
 const styles = StyleSheet.create({
-  acordeon: { marginTop: 15 },
+  nuevo: { marginTop: 15 },
   subiendo: {
     flexDirection: "row",
     alignItems: "center",

@@ -117,6 +117,7 @@ export default function CategoriasSuperadmin() {
             }
             trackColor={{ false: colors.inputBorder, true: COLORES.verde }}
             thumbColor={COLORES.blanco}
+            {...({ activeThumbColor: COLORES.blanco } as any)}
           />
         </View>
       ),

@@ -1,3 +1,4 @@
+import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
 import Boton from "@/components/ui/Boton";
 import Desplegable from "@/components/ui/Desplegable";
 import SeccionPlegable from "@/components/ui/SeccionPlegable";
@@ -5,7 +6,7 @@ import TituloSeccion from "@/components/ui/TituloSeccion";
 import { ZONAS_HORARIAS } from "@/data/zonasHorarias";
 import { useTelefono } from "@/hooks/useTelefono";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { avisarCamposConError, confirmar } from "@/utils/dialogos";
+import { confirmar } from "@/utils/dialogos";
 import { horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
 import { telefonoMostrado } from "@/utils/telefonos";
 import { ReactNode, useState } from "react";
@@ -104,6 +105,7 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
     perfil.anticipacionCancelacionHoras,
   );
   const [zona, setZona] = useState(perfil.zonaHoraria);
+  const [foco] = useFocoError();
 
   const editar = (valores: ValoresEmpresa | null) => {
     setErrores({});
@@ -121,7 +123,7 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
     const contacto = whatsapp.validarOpcional();
     if (!resultado.ok || contacto === null) {
       setErrores(resultado.ok ? {} : resultado.errores);
-      avisarCamposConError();
+      foco.enfocarPrimero();
       return;
     }
     const cambios = cambiosEntre(perfil, resultado.datos);
@@ -165,47 +167,49 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
         icono="storefront-outline"
         abiertaAlInicio
       >
-        <CamposEmpresa
-          valores={edicion}
-          codigoActual={perfil.codigoAcceso}
-          errores={errores}
-          whatsapp={whatsapp}
-          onCambiar={(c) => {
-            setEdicion((v) => (v ? { ...v, ...c } : v));
-            setErrores((e) => sinErrores(e, camposCambiados(c)));
-          }}
-        />
-        <TituloSeccion>CANCELAR Y REPROGRAMAR</TituloSeccion>
-        <Desplegable
-          etiqueta="Anticipación mínima para cancelar o reprogramar"
-          ayuda="Cuántas horas antes de la cita puede un cliente con cuenta cancelarla o cambiarla. Después debe escribirte"
-          placeholder="Elige las horas"
-          opciones={OPCIONES_ANTICIPACION}
-          valor={anticipacion}
-          onCambiar={setAnticipacion}
-        />
-        <TituloSeccion>ZONA HORARIA</TituloSeccion>
-        <Desplegable
-          etiqueta="Zona horaria del negocio"
-          ayuda="Las horas de tu horario y de las citas se cuentan en esta zona. Para cambiarla no puedes tener citas pendientes"
-          placeholder="Elige la zona horaria"
-          buscable
-          opciones={opcionesZona(perfil.zonaHoraria)}
-          valor={zona}
-          onCambiar={setZona}
-        />
-        <Boton
-          titulo={guardando ? "GUARDANDO…" : "GUARDAR CAMBIOS"}
-          ayuda="Guarda los datos del negocio"
-          deshabilitado={guardando}
-          onPress={guardar}
-        />
-        <Boton
-          titulo="CANCELAR"
-          ayuda="Descarta los cambios"
-          variante="secundario"
-          onPress={() => editar(null)}
-        />
+        <FocoErrorProvider valor={foco}>
+          <CamposEmpresa
+            valores={edicion}
+            codigoActual={perfil.codigoAcceso}
+            errores={errores}
+            whatsapp={whatsapp}
+            onCambiar={(c) => {
+              setEdicion((v) => (v ? { ...v, ...c } : v));
+              setErrores((e) => sinErrores(e, camposCambiados(c)));
+            }}
+          />
+          <TituloSeccion>CANCELAR Y REPROGRAMAR</TituloSeccion>
+          <Desplegable
+            etiqueta="Anticipación mínima para cancelar o reprogramar"
+            ayuda="Cuántas horas antes de la cita puede un cliente con cuenta cancelarla o cambiarla. Después debe escribirte"
+            placeholder="Elige las horas"
+            opciones={OPCIONES_ANTICIPACION}
+            valor={anticipacion}
+            onCambiar={setAnticipacion}
+          />
+          <TituloSeccion>ZONA HORARIA</TituloSeccion>
+          <Desplegable
+            etiqueta="Zona horaria del negocio"
+            buscable
+            ayuda="Las horas de tu horario y de las citas se cuentan en esta zona. Para cambiarla no puedes tener citas pendientes"
+            placeholder="Elige la zona horaria"
+            opciones={opcionesZona(perfil.zonaHoraria)}
+            valor={zona}
+            onCambiar={setZona}
+          />
+          <Boton
+            titulo={guardando ? "GUARDANDO…" : "GUARDAR CAMBIOS"}
+            ayuda="Guarda los datos del negocio"
+            deshabilitado={guardando}
+            onPress={guardar}
+          />
+          <Boton
+            titulo="CANCELAR"
+            ayuda="Descarta los cambios"
+            variante="secundario"
+            onPress={() => editar(null)}
+          />
+        </FocoErrorProvider>
       </SeccionPlegable>
     );
   }

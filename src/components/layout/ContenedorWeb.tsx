@@ -1,6 +1,7 @@
 import { usePathname } from "expo-router";
 import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useEstiloFocoWeb } from "@/hooks/useEstiloFocoWeb";
 import { useSoltarFocoOculto } from "@/hooks/useSoltarFocoOculto";
 import { useAppTheme } from "@/theme/ThemeProvider";
 
@@ -53,6 +54,8 @@ const usaTarjeta = (ruta: string) =>
 // En el celular no hace nada.
 export default function ContenedorWeb({ children }: { children: ReactNode }) {
   const { colors } = useAppTheme();
+  // Anillo de foco único para toda la app web
+  useEstiloFocoWeb();
   const ruta = usePathname();
   const { width, height } = useWindowDimensions();
   // La página se prerenderiza sin conocer el ancho de la ventana y la hidratación no corrige

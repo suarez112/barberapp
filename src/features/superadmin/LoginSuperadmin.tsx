@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
 import Boton from "@/components/ui/Boton";
 import CampoClave from "@/components/ui/CampoClave";
 import CampoTexto from "@/components/ui/CampoTexto";
@@ -8,7 +9,7 @@ import Tocable from "@/components/ui/Tocable";
 import { APP_NOMBRE } from "@/config/app";
 import { describirError, registrarCausa } from "@/services/api/errores";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { avisar, avisarCamposConError } from "@/utils/dialogos";
+import { avisar } from "@/utils/dialogos";
 import { iniciarSesionSuperadmin, SesionSuperadmin } from "./api";
 
 type Errores = { correo?: string; clave?: string; codigo?: string };
@@ -21,6 +22,7 @@ export default function LoginSuperadmin({ onEntrar }: { onEntrar: (sesion: Sesio
   const [clave, setClave] = useState("");
   const [codigo, setCodigo] = useState("");
   const [errores, setErrores] = useState<Errores>({});
+  const [foco, refScroll] = useFocoError();
   const [enviando, setEnviando] = useState(false);
 
   const validar = (): Errores => {
@@ -36,7 +38,7 @@ export default function LoginSuperadmin({ onEntrar }: { onEntrar: (sesion: Sesio
     const e = validar();
     setErrores(e);
     if (Object.keys(e).length > 0) {
-      avisarCamposConError();
+      foco.enfocarPrimero();
       return;
     }
     setEnviando(true);
@@ -67,69 +69,71 @@ export default function LoginSuperadmin({ onEntrar }: { onEntrar: (sesion: Sesio
       >
         <Ionicons name={esOscuro ? "sunny-outline" : "moon-outline"} size={22} color={colors.textPrimary} />
       </Tocable>
-      <ScrollView contentContainerStyle={styles.centro} keyboardShouldPersistTaps="handled">
-        <View style={[styles.tarjeta, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
-          <Ionicons name="shield-checkmark-outline" size={40} color={colors.primaryText} style={styles.icono} />
-          <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
-            Panel de {APP_NOMBRE}
-          </Text>
-          <Text style={[styles.subtitulo, { color: colors.textSecondary }]}>Acceso del administrador de la plataforma</Text>
+      <ScrollView ref={refScroll} contentContainerStyle={styles.centro} keyboardShouldPersistTaps="handled">
+        <FocoErrorProvider valor={foco}>
+          <View style={[styles.tarjeta, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
+            <Ionicons name="shield-checkmark-outline" size={40} color={colors.primaryText} style={styles.icono} />
+            <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
+              Panel de {APP_NOMBRE}
+            </Text>
+            <Text style={[styles.subtitulo, { color: colors.textSecondary }]}>Acceso del administrador de la plataforma</Text>
 
-          <CampoTexto
-            etiqueta="Correo"
-            obligatorio
-            ayuda="Escribe el correo de tu cuenta de superadministrador"
-            placeholder="ej: tucorreo@gmail.com"
-            value={correo}
-            onChangeText={(t) => {
-              setCorreo(t);
-              setErrores((p) => ({ ...p, correo: undefined }));
-            }}
-            error={errores.correo}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            textContentType="emailAddress"
-          />
-          <CampoClave
-            etiqueta="Contraseña"
-            obligatorio
-            ayuda="Escribe tu contraseña"
-            value={clave}
-            onChangeText={(t) => {
-              setClave(t);
-              setErrores((p) => ({ ...p, clave: undefined }));
-            }}
-            error={errores.clave}
-            autoComplete="current-password"
-            textContentType="password"
-          />
-          <CampoTexto
-            etiqueta="Código de verificación"
-            obligatorio
-            ayuda="Escribe el código de 6 dígitos que muestra tu app autenticadora"
-            placeholder="ej: 123456"
-            value={codigo}
-            onChangeText={(t) => {
-              setCodigo(t.replace(/\D/g, "").slice(0, 6));
-              setErrores((p) => ({ ...p, codigo: undefined }));
-            }}
-            error={errores.codigo}
-            keyboardType="number-pad"
-            maxLength={6}
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            centrado
-            onSubmitEditing={entrar}
-          />
-          <Boton
-            titulo={enviando ? "ENTRANDO..." : "ENTRAR"}
-            ayuda="Inicia sesión en el panel con tu correo, contraseña y código"
-            deshabilitado={enviando}
-            onPress={entrar}
-            style={styles.entrar}
-          />
-        </View>
+            <CampoTexto
+              etiqueta="Correo"
+              obligatorio
+              ayuda="Escribe el correo de tu cuenta de superadministrador"
+              placeholder="ej: tucorreo@gmail.com"
+              value={correo}
+              onChangeText={(t) => {
+                setCorreo(t);
+                setErrores((p) => ({ ...p, correo: undefined }));
+              }}
+              error={errores.correo}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              textContentType="emailAddress"
+            />
+            <CampoClave
+              etiqueta="Contraseña"
+              obligatorio
+              ayuda="Escribe tu contraseña"
+              value={clave}
+              onChangeText={(t) => {
+                setClave(t);
+                setErrores((p) => ({ ...p, clave: undefined }));
+              }}
+              error={errores.clave}
+              autoComplete="current-password"
+              textContentType="password"
+            />
+            <CampoTexto
+              etiqueta="Código de verificación"
+              obligatorio
+              ayuda="Escribe el código de 6 dígitos que muestra tu app autenticadora"
+              placeholder="ej: 123456"
+              value={codigo}
+              onChangeText={(t) => {
+                setCodigo(t.replace(/\D/g, "").slice(0, 6));
+                setErrores((p) => ({ ...p, codigo: undefined }));
+              }}
+              error={errores.codigo}
+              keyboardType="number-pad"
+              maxLength={6}
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              centrado
+              onSubmitEditing={entrar}
+            />
+            <Boton
+              titulo={enviando ? "ENTRANDO..." : "ENTRAR"}
+              ayuda="Inicia sesión en el panel con tu correo, contraseña y código"
+              deshabilitado={enviando}
+              onPress={entrar}
+              style={styles.entrar}
+            />
+          </View>
+        </FocoErrorProvider>
       </ScrollView>
     </View>
   );

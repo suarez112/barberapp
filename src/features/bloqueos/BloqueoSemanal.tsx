@@ -584,13 +584,17 @@ export default function BloqueoSemanal({
             {dias.map((d) => {
               const estilo = estadoDia(d);
               const cerrado = !abreEseDia(d.diaSemana);
+              // En "Solo ese día" un día pasado no se puede tocar (en "Cada semana" vale el día de la semana)
+              const pasado = modo === "fecha" && d.fecha < hoy;
+              const deshabilitado = !esAdmin || pasado || (cerrado && !estilo);
               return (
                 <TouchableOpacity
                   key={d.fecha}
                   // Un bloqueo que ya existía en un día cerrado se puede liberar
-                  disabled={!esAdmin || (cerrado && !estilo)}
+                  disabled={deshabilitado}
                   accessibilityRole="button"
-                  accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}${cerrado ? ", cerrado" : estilo ? ", bloqueado" : ""}`}
+                  accessibilityState={{ disabled: deshabilitado }}
+                  accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}${cerrado ? ", cerrado" : estilo ? ", bloqueado" : ""}${pasado ? ", ya pasó" : ""}`}
                   accessibilityHint="Bloquea o libera el día completo"
                   onPress={() => tocarDia(d)}
                   style={[
@@ -658,12 +662,15 @@ export default function BloqueoSemanal({
                   const estilo = completa ? CON_CITA : bloqueo;
                   const abierto = abiertoEn(d.diaSemana, ini);
                   const guardando = guardandoEn(d, ini, fin);
+                  const pasado = modo === "fecha" && d.fecha < hoy;
+                  const deshabilitado = !esAdmin || pasado || (!abierto && !estilo && !cita);
                   return (
                     <TouchableOpacity
                       key={d.fecha + ini}
-                      disabled={!esAdmin || (!abierto && !estilo && !cita)}
+                      disabled={deshabilitado}
                       accessibilityRole="button"
-                      accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}, ${minutosAHora(ini)}${guardando ? ", guardando" : cita ? ", con cita" : bloqueo ? ", bloqueado" : abierto ? ", libre" : ", cerrado"}`}
+                      accessibilityState={{ disabled: deshabilitado }}
+                      accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}, ${minutosAHora(ini)}${guardando ? ", guardando" : cita ? ", con cita" : bloqueo ? ", bloqueado" : abierto ? ", libre" : ", cerrado"}${pasado ? ", ya pasó" : ""}`}
                       accessibilityHint="Bloquea o libera esta hora"
                       onPress={() => tocarCelda(d, fila)}
                       style={[

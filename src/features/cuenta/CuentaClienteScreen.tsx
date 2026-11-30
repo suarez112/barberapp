@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
 import Pantalla from "@/components/layout/Pantalla";
 import PantallaMarca, { EnlaceInferior } from "@/components/layout/PantallaMarca";
 import Boton from "@/components/ui/Boton";
@@ -15,7 +16,7 @@ import { useTelefono } from "@/hooks/useTelefono";
 import { describirError, registrarCausa } from "@/services/api/errores";
 import { ApiError } from "@/services/api/http";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { avisar, avisarCamposConError } from "@/utils/dialogos";
+import { avisar } from "@/utils/dialogos";
 import { ACEPTACION } from "../legal/api";
 import CasillaAutorizacion, { MENSAJE_AUTORIZACION } from "../legal/CasillaAutorizacion";
 import { useSesion } from "../sesion/SesionProvider";
@@ -181,6 +182,7 @@ function FormularioCrear({ onListo }: { onListo: () => void }) {
   const [enviando, setEnviando] = useState(false);
   const [errores, setErrores] = useState<Errores<keyof ValoresCliente>>({});
   const [errorAutorizacion, setErrorAutorizacion] = useState<string | null>(null);
+  const [foco] = useFocoError();
 
   const cambiar = (clave: keyof ValoresCliente) => (texto: string) => {
     setValores((v) => ({ ...v, [clave]: texto }));
@@ -195,7 +197,7 @@ function FormularioCrear({ onListo }: { onListo: () => void }) {
     setErrores(nuevosErrores);
     setErrorAutorizacion(aceptaDatos ? null : MENSAJE_AUTORIZACION);
     if (hayErrores(nuevosErrores) || !telefono || !aceptaDatos) {
-      avisarCamposConError();
+      foco.enfocarPrimero();
       return;
     }
 
@@ -250,79 +252,81 @@ function FormularioCrear({ onListo }: { onListo: () => void }) {
   );
 
   return (
-    <View>
-      {campo("nombre", "Nombre completo", {
-        obligatorio: true,
-        placeholder: "ej: Ana Pérez",
-        ayuda: "Así te verán los negocios donde reserves",
-        autoCapitalize: "words",
-        autoComplete: "name",
-        textContentType: "name",
-        maxLength: 100,
-      })}
-      <CampoTelefono telefono={tel} etiqueta="Celular" obligatorio />
-      <Text style={[estilosTexto.subtitulo, styles.ayuda, { color: colors.textSecondary }]}>
-        Para iniciar sesión escribe tu correo, un nombre de usuario o los dos.
-      </Text>
-      {campo("correo", "Correo", {
-        placeholder: "ej: ejemplo@gmail.com",
-        ayuda: "Opcional si escribes un nombre de usuario",
-        keyboardType: "email-address",
-        autoCapitalize: "none",
-        autoCorrect: false,
-        autoComplete: "email",
-        textContentType: "emailAddress",
-        maxLength: 254,
-      })}
-      {campo("usuario", "Nombre de usuario", {
-        placeholder: "ej: ana.perez",
-        ayuda: "Opcional si escribes un correo. De 4 a 20 caracteres: letras, números, punto o guion bajo",
-        autoCapitalize: "none",
-        autoCorrect: false,
-        autoComplete: "username-new",
-        textContentType: "username",
-        maxLength: 20,
-      })}
-      <CampoClave
-        etiqueta="Contraseña"
-        obligatorio
-        error={errores.clave}
-        ayuda="Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial"
-        placeholder="ej: MiClave#2026"
-        autoComplete="new-password"
-        textContentType="newPassword"
-        requisitos
-        value={valores.clave}
-        onChangeText={cambiar("clave")}
-      />
-      <CampoClave
-        etiqueta="Confirma la contraseña"
-        obligatorio
-        error={errores.confirmacion}
-        ayuda="Escribe otra vez la misma contraseña"
-        autoComplete="new-password"
-        textContentType="newPassword"
-        confirmaDe={valores.clave}
-        value={valores.confirmacion}
-        onChangeText={cambiar("confirmacion")}
-      />
+    <FocoErrorProvider valor={foco}>
+      <View>
+        {campo("nombre", "Nombre completo", {
+          obligatorio: true,
+          placeholder: "ej: Ana Pérez",
+          ayuda: "Así te verán los negocios donde reserves",
+          autoCapitalize: "words",
+          autoComplete: "name",
+          textContentType: "name",
+          maxLength: 100,
+        })}
+        <CampoTelefono telefono={tel} etiqueta="Celular" obligatorio />
+        <Text style={[estilosTexto.subtitulo, styles.ayuda, { color: colors.textSecondary }]}>
+          Para iniciar sesión escribe tu correo, un nombre de usuario o los dos.
+        </Text>
+        {campo("correo", "Correo", {
+          placeholder: "ej: ejemplo@gmail.com",
+          ayuda: "Opcional si escribes un nombre de usuario",
+          keyboardType: "email-address",
+          autoCapitalize: "none",
+          autoCorrect: false,
+          autoComplete: "email",
+          textContentType: "emailAddress",
+          maxLength: 254,
+        })}
+        {campo("usuario", "Nombre de usuario", {
+          placeholder: "ej: ana.perez",
+          ayuda: "Opcional si escribes un correo. De 4 a 20 caracteres: letras, números, punto o guion bajo",
+          autoCapitalize: "none",
+          autoCorrect: false,
+          autoComplete: "username-new",
+          textContentType: "username",
+          maxLength: 20,
+        })}
+        <CampoClave
+          etiqueta="Contraseña"
+          obligatorio
+          error={errores.clave}
+          ayuda="Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial"
+          placeholder="ej: MiClave#2026"
+          autoComplete="new-password"
+          textContentType="newPassword"
+          requisitos
+          value={valores.clave}
+          onChangeText={cambiar("clave")}
+        />
+        <CampoClave
+          etiqueta="Confirma la contraseña"
+          obligatorio
+          error={errores.confirmacion}
+          ayuda="Escribe otra vez la misma contraseña"
+          autoComplete="new-password"
+          textContentType="newPassword"
+          confirmaDe={valores.clave}
+          value={valores.confirmacion}
+          onChangeText={cambiar("confirmacion")}
+        />
 
-      <CasillaAutorizacion
-        aceptada={aceptaDatos}
-        error={errorAutorizacion}
-        onCambiar={(a) => {
-          setAceptaDatos(a);
-          if (a) setErrorAutorizacion(null);
-        }}
-      />
+        <CasillaAutorizacion
+          aceptada={aceptaDatos}
+          error={errorAutorizacion}
+          onCambiar={(a) => {
+            setAceptaDatos(a);
+            if (a) setErrorAutorizacion(null);
+          }}
+        />
 
-      <Boton
-        titulo={enviando ? "CREANDO…" : "CREAR CUENTA"}
-        ayuda="Crea tu cuenta de cliente e inicia sesión"
-        deshabilitado={enviando || !aceptaDatos}
-        onPress={crear}
-      />
-    </View>
+        <Boton
+          titulo={enviando ? "CREANDO…" : "CREAR CUENTA"}
+          ayuda="Crea tu cuenta de cliente e inicia sesión"
+          deshabilitado={enviando}
+          onPress={crear}
+        />
+      </View>
+    </FocoErrorProvider>
   );
 }
 

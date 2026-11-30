@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Tocable from "@/components/ui/Tocable";
@@ -8,12 +9,15 @@ import { useNotificaciones } from "@/features/notificaciones/NotificacionesProvi
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { PreferenciaTema } from "@/theme/preferenciaTema";
 import { COLORES } from "@/theme/paleta";
+import { ANCHO_PANEL_ANCHO } from "./anchosPanel";
 
 type Props = {
   visible: boolean;
   onCerrar: () => void;
   // Sin sesión abierta no se muestra "Cerrar sesión"
   onSalir?: () => void;
+  // Botón "Opciones" del panel (cabecera a todo el ancho): en la web ancha abre flotante
+  flotanteEnEscritorio?: boolean;
 };
 
 type Opcion = {
@@ -30,11 +34,23 @@ const TEMAS: { valor: PreferenciaTema; texto: string }[] = [
   { valor: "oscuro", texto: "Siempre oscuro" },
 ];
 
-// Hoja que sube desde abajo con las opciones de la cabecera
-export default function MenuCabecera({ visible, onCerrar, onSalir }: Props) {
+// Alto de la barra del panel: el menú flotante abre justo debajo
+const ALTO_CABECERA = 56;
+const DURACION_MS = 160;
+const TOPE_FLOTANTE = ALTO_CABECERA + 4;
+const MARGEN_FLOTANTE = 12;
+
+// Opciones de la cabecera: una hoja que sube desde abajo. En el panel, en la web ancha (el mismo
+// ancho en que muestra el menú lateral), es un menú flotante de 240 px bajo el botón, arriba a la
+// derecha.
+export default function MenuCabecera({ visible, onCerrar, onSalir, flotanteEnEscritorio = false }: Props) {
   const { colors, esOscuro, preferencia, elegirTema } = useAppTheme();
   const [verTemas, setVerTemas] = useState(false);
   const { bottom } = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const flotante = flotanteEnEscritorio && Platform.OS === "web" && width >= ANCHO_PANEL_ANCHO;
+  // Sin animación si el sistema pide reducir movimiento
+  const reducirMovimiento = useReducedMotion();
   const { push } = useRouter();
   const notificaciones = useNotificaciones();
 
@@ -92,26 +108,36 @@ export default function MenuCabecera({ visible, onCerrar, onSalir }: Props) {
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCerrar}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={flotante ? "none" : "slide"}
+      onRequestClose={onCerrar}
+      aria-label="Menú"
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Cerrar menú"
         accessibilityHint="Vuelve a la pantalla"
-        style={styles.fondo}
+        style={flotante ? styles.fondoFlotante : styles.fondo}
         onPress={onCerrar}
       />
-      <View
+      <Animated.View
+        entering={flotante && !reducirMovimiento ? FadeIn.duration(DURACION_MS) : undefined}
         style={[
-          styles.hoja,
+          flotante ? styles.flotante : styles.hoja,
           {
             backgroundColor: colors.cardBg,
             borderColor: colors.cardBorder,
-            paddingBottom: 12 + bottom,
+            paddingBottom: flotante ? 6 : 12 + bottom,
           },
+          // En una ventana baja el flotante no pasa del borde inferior; las opciones hacen scroll
+          flotante && { maxHeight: height - TOPE_FLOTANTE - MARGEN_FLOTANTE },
         ]}
       >
-        <View style={[styles.asa, { backgroundColor: colors.cardBorder }]} />
+        {flotante ? null : <View style={[styles.asa, { backgroundColor: colors.cardBorder }]} />}
         <Text style={[styles.titulo, { color: colors.textSecondary }]}>MENÚ</Text>
+        <ScrollView style={styles.opciones}>
         {opciones.map((o) => (
           <View key={o.texto}>
           <Tocable
@@ -158,13 +184,29 @@ export default function MenuCabecera({ visible, onCerrar, onSalir }: Props) {
             : null}
           </View>
         ))}
-      </View>
+        </ScrollView>
+      </Animated.View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   fondo: { flex: 1, backgroundColor: COLORES.velo },
+  // Flotante: el fondo no se oscurece, pero tocar fuera igual cierra el menú
+  fondoFlotante: { ...StyleSheet.absoluteFill },
+  flotante: {
+    position: "absolute",
+    top: TOPE_FLOTANTE,
+    right: 12,
+    width: 240,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.18)",
+  },
+  // Sin crecer: conserva el alto del contenido y solo se encoge si no cabe
+  opciones: { flexGrow: 0, flexShrink: 1 },
   hoja: {
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
