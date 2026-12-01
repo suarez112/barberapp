@@ -8,9 +8,11 @@ import EstadoCarga from "./components/EstadoCarga";
 import InsigniaEstado from "./components/InsigniaEstado";
 import Paginacion from "./components/Paginacion";
 import Tabla, { Columna } from "./components/Tabla";
+import TarjetaLista, { ListaTarjetas } from "./components/TarjetaLista";
 import { ESTADOS_PQRS, FILTROS_PQRS, formatearFecha, TIPOS_PQRS } from "./formato";
 import DetallePqrs from "./DetallePqrs";
 import { useCargar } from "./useCargar";
+import { MARGEN_CELULAR, useCelular } from "./useCelular";
 
 const POR_PAGINA = 25;
 
@@ -27,6 +29,7 @@ export default function PqrsSuperadmin({ estadoInicial = null }: { estadoInicial
 
 function ListaPqrs({ onAbrir, estadoInicial }: { onAbrir: (radicado: string) => void; estadoInicial: EstadoPqrs | null }) {
   const { colors } = useAppTheme();
+  const celular = useCelular();
   const [estado, setEstado] = useState<Filtro>(estadoInicial ?? "todas");
   const [pagina, setPagina] = useState(1);
 
@@ -88,10 +91,36 @@ function ListaPqrs({ onAbrir, estadoInicial }: { onAbrir: (radicado: string) => 
     },
   ];
 
+  const etiquetaPqrs = (p: PqrsAdmin) => `PQRS ${p.radicado}, ${ESTADOS_PQRS[p.estado].texto.toLowerCase()}`;
+
+  // Celular: radicado y estado arriba, el mensaje en dos líneas y quién la envió; abre el detalle
+  const tarjeta = (p: PqrsAdmin) => (
+    <TarjetaLista
+      key={p.radicado}
+      titulo={p.radicado}
+      subtitulo={`${TIPOS_PQRS[p.tipo] ?? p.tipo} · recibida ${formatearFecha(p.creadaEn)}`}
+      insignia={<InsigniaEstado {...ESTADOS_PQRS[p.estado]} />}
+      cuerpo={
+        <Text numberOfLines={2} style={[styles.texto, { color: colors.textSecondary }]}>
+          {p.mensaje}
+        </Text>
+      }
+      datos={[{ dato: "De", valor: p.nombre }]}
+      onPress={() => onAbrir(p.radicado)}
+      etiqueta={etiquetaPqrs(p)}
+      ayuda="Abre la PQRS para responderla"
+    />
+  );
+
   return (
     <View>
-      <Encabezado titulo="PQRS" subtitulo="Peticiones, quejas, reclamos y sugerencias. Toca una fila para responder." />
+      <Encabezado
+        titulo="PQRS"
+        subtitulo={`Peticiones, quejas, reclamos y sugerencias. ${celular ? "Toca una para responder." : "Toca una fila para responder."}`}
+      />
       <Chips
+        // En el celular la fila se desplaza de borde a borde de la pantalla
+        margenLateral={celular ? MARGEN_CELULAR : undefined}
         opciones={FILTROS_PQRS}
         valor={estado}
         onCambiar={(id) => {
@@ -103,15 +132,19 @@ function ListaPqrs({ onAbrir, estadoInicial }: { onAbrir: (radicado: string) => 
         <EstadoCarga cargando={cargando} error={error} hayDatos={datos !== null} onReintentar={recargar}>
           {datos ? (
             <>
-              <Tabla
-                titulo="PQRS"
-                columnas={columnas}
-                filas={datos.datos}
-                clave={(p) => p.radicado}
-                etiquetaFila={(p) => `PQRS ${p.radicado}, ${ESTADOS_PQRS[p.estado].texto.toLowerCase()}`}
-                onFila={(p) => onAbrir(p.radicado)}
-                vacio="No hay PQRS con ese filtro."
-              />
+              {celular ? (
+                <ListaTarjetas vacio="No hay PQRS con ese filtro.">{datos.datos.map(tarjeta)}</ListaTarjetas>
+              ) : (
+                <Tabla
+                  titulo="PQRS"
+                  columnas={columnas}
+                  filas={datos.datos}
+                  clave={(p) => p.radicado}
+                  etiquetaFila={etiquetaPqrs}
+                  onFila={(p) => onAbrir(p.radicado)}
+                  vacio="No hay PQRS con ese filtro."
+                />
+              )}
               <Paginacion total={datos.total} pagina={datos.pagina} limite={datos.limite} onCambiar={setPagina} />
             </>
           ) : null}

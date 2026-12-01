@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
 import CampoTexto from "@/components/ui/CampoTexto";
 import Desplegable from "@/components/ui/Desplegable";
@@ -14,13 +14,13 @@ import InsigniaEstado from "./components/InsigniaEstado";
 import ModalAccion from "./components/ModalAccion";
 import Paginacion from "./components/Paginacion";
 import Tabla, { Columna } from "./components/Tabla";
+import TarjetaLista, { ListaTarjetas } from "./components/TarjetaLista";
 import { ESTADOS_PAGO, formatearFecha, formatearNumero, formatearPesos, TonoEstado } from "./formato";
 import { useSuperadmin } from "./SuperadminContext";
 import { useCargar } from "./useCargar";
+import { useCelular } from "./useCelular";
 
 const POR_PAGINA = 25;
-// Desde este ancho de ventana, tabla; por debajo, tarjetas
-const ANCHO_TABLA = 980;
 const FORMATO_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 type Filtro = EstadoPago | "todos";
@@ -54,7 +54,8 @@ const puedeResincronizar = (p: PagoAdmin) => p.estado !== "aprobada";
 // se pueden re-sincronizar (consultar a Wompi y, si está aprobada, activar el plan).
 export default function PagosSuperadmin() {
   const { colors } = useAppTheme();
-  const { width } = useWindowDimensions();
+  // Desde 980 px, tabla; en el celular, tarjetas
+  const celular = useCelular();
   const { token, avisarError } = useSuperadmin();
   const [estado, setEstado] = useState<Filtro>("todos");
   const [textoMes, setTextoMes] = useState("");
@@ -171,38 +172,30 @@ export default function PagosSuperadmin() {
     `${formatearFecha(p.creadaEn, true)}, ${p.negocio.nombre}, ${formatearPesos(p.monto)}, ${(ESTADOS_PAGO[p.estado]?.texto ?? p.estado).toLowerCase()}`;
 
   const tarjeta = (p: PagoAdmin) => (
-    <View key={p.referencia} style={[styles.tarjeta, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
-      <View style={styles.tarjetaCabecera}>
-        <View style={styles.tarjetaNombre}>
-          <Text style={[styles.principal, { color: colors.textPrimary }]}>{p.negocio.nombre}</Text>
-          <Text style={[styles.secundario, { color: colors.textSecondary }]}>{p.negocio.codigoAcceso}</Text>
-        </View>
-        <InsigniaEstado {...(ESTADOS_PAGO[p.estado] ?? { texto: p.estado, tono: "apagado" })} />
-      </View>
-      {(
-        [
-          ["Fecha", formatearFecha(p.creadaEn, true)],
-          ["Periodo", PERIODOS[p.periodo] ?? p.periodo],
-          ["Monto", formatearPesos(p.monto)],
-          ["Referencia", p.referencia],
-        ] as const
-      ).map(([nombre, valor]) => (
-        <View key={nombre} style={styles.dato}>
-          <Text style={[styles.datoNombre, { color: colors.textSecondary }]}>{nombre}</Text>
-          <Text style={[styles.datoValor, { color: colors.textPrimary }]}>{valor}</Text>
-        </View>
-      ))}
-      {puedeResincronizar(p) ? (
-        <Boton
-          titulo="RE-SINCRONIZAR"
-          etiqueta={`Re-sincronizar el pago de ${p.negocio.nombre}`}
-          ayuda="Abre una ventana para consultar el pago en Wompi"
-          variante="secundario"
-          onPress={() => abrir(p)}
-          style={styles.botonTarjeta}
-        />
-      ) : null}
-    </View>
+    <TarjetaLista
+      key={p.referencia}
+      titulo={p.negocio.nombre}
+      subtitulo={p.negocio.codigoAcceso}
+      insignia={<InsigniaEstado {...(ESTADOS_PAGO[p.estado] ?? { texto: p.estado, tono: "apagado" })} />}
+      datos={[
+        { dato: "Fecha", valor: formatearFecha(p.creadaEn, true) },
+        { dato: "Periodo", valor: PERIODOS[p.periodo] ?? p.periodo },
+        { dato: "Monto", valor: formatearPesos(p.monto) },
+        { dato: "Referencia", valor: p.referencia },
+      ]}
+      pie={
+        puedeResincronizar(p) ? (
+          <Boton
+            titulo="RE-SINCRONIZAR"
+            etiqueta={`Re-sincronizar el pago de ${p.negocio.nombre}`}
+            ayuda="Abre una ventana para consultar el pago en Wompi"
+            variante="secundario"
+            onPress={() => abrir(p)}
+            style={styles.botonTarjeta}
+          />
+        ) : undefined
+      }
+    />
   );
 
   const colorTono: Record<TonoEstado, string> = {
@@ -220,7 +213,7 @@ export default function PagosSuperadmin() {
         titulo="Pagos"
         subtitulo="Órdenes de pago de la pasarela, de la más reciente a la más antigua. Las que no están aprobadas se pueden re-sincronizar."
       />
-      <View style={styles.filtros}>
+      <View style={celular ? undefined : styles.filtros}>
         <Desplegable
           etiqueta="Estado"
           ayuda="Muestra solo los pagos con ese estado"
@@ -231,7 +224,7 @@ export default function PagosSuperadmin() {
             setEstado(v);
             setPagina(1);
           }}
-          style={styles.filtro}
+          style={celular ? undefined : styles.filtro}
         />
         <CampoTexto
           etiqueta="Mes"
@@ -245,7 +238,7 @@ export default function PagosSuperadmin() {
           error={mesValido ? null : "Escribe el mes como AAAA-MM, por ejemplo 2026-11."}
           keyboardType="numbers-and-punctuation"
           autoCapitalize="none"
-          style={styles.filtro}
+          style={celular ? undefined : styles.filtro}
         />
       </View>
 
@@ -276,7 +269,7 @@ export default function PagosSuperadmin() {
               <Text style={[styles.total, { color: colors.textSecondary }]}>
                 {formatearNumero(datos.total)} {datos.total === 1 ? "pago" : "pagos"}
               </Text>
-              {width >= ANCHO_TABLA ? (
+              {!celular ? (
                 <Tabla
                   titulo="Pagos"
                   columnas={columnas}
@@ -288,10 +281,8 @@ export default function PagosSuperadmin() {
                   ayudaFila="Enter abre la ventana para re-sincronizar el pago"
                   vacio="Todavía no hay pagos."
                 />
-              ) : filas.length === 0 ? (
-                <Text style={[styles.vacio, { color: colors.textSecondary }]}>Todavía no hay pagos.</Text>
               ) : (
-                <View style={styles.tarjetas}>{filas.map(tarjeta)}</View>
+                <ListaTarjetas vacio="Todavía no hay pagos.">{filas.map(tarjeta)}</ListaTarjetas>
               )}
               <Paginacion total={datos.total} pagina={datos.pagina} limite={datos.limite} onCambiar={setPagina} />
             </>
@@ -344,15 +335,10 @@ const styles = StyleSheet.create({
   referencia: { flexDirection: "row", alignItems: "center", gap: 8 },
   botonFila: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1.5, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   textoBotonFila: { fontSize: 13, fontWeight: "bold" },
-  tarjetas: { gap: 12 },
-  tarjeta: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 6 },
-  tarjetaCabecera: { gap: 8, marginBottom: 4 },
-  tarjetaNombre: { minWidth: 0 },
   dato: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
   datoNombre: { fontSize: 14 },
   datoValor: { fontSize: 14, fontWeight: "600", flexShrink: 1, textAlign: "right", fontVariant: ["tabular-nums"] },
-  botonTarjeta: { marginTop: 8 },
-  vacio: { fontSize: 14, textAlign: "center", paddingVertical: 32 },
+  botonTarjeta: { marginTop: 0 },
   resultado: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 10, paddingLeft: 12, marginBottom: 12 },
   punto: { width: 10, height: 10, borderRadius: 5 },
   textoResultado: { flex: 1, fontSize: 14, lineHeight: 20, paddingVertical: 10 },

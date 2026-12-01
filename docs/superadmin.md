@@ -18,6 +18,8 @@
 - Cabecera de 56 px como la de Admin: ☰ "Menú del panel" (`BotonCabecera`), el nombre de la app y la sección actual, y `BotonTema`.
 - `components/MenuSecciones`: hoja desde abajo (mismo estilo que `MenuCabecera`) con las secciones, la actual resaltada como en el menú lateral de Admin (`activoBg` + borde amarillo, ✓ y `aria-current`), el correo y "Cerrar sesión". Respeta el área segura de abajo, se cierra con Escape, tocando fuera o al elegir una sección; al abrir, el foco va a su título.
 - El contenido usa 16 px de margen y deja libre el área segura de abajo.
+- Listas (Negocios, Pagos, PQRS, Categorías, Actividad): en vez de `Tabla`, tarjetas apiladas a todo el ancho (`components/TarjetaLista` + `ListaTarjetas`, con su texto de lista vacía). Título y código arriba, insignia a la derecha y los mismos datos de la tabla en filas etiquetadas (`components/FilaDato`: si dato y valor no caben en una línea, el valor pasa abajo alineado a la derecha; correos y referencias largas se parten). En Negocios y PQRS toda la tarjeta es un botón (Enter o Espacio abren el detalle, con el foco unificado). En Categorías, "Editar" y "Desactivar/Reactivar" son botones de 44 px (en vez del interruptor) con la misma confirmación; "Nueva categoría" va a todo el ancho bajo el título. Pagos: filtros uno debajo del otro y "Re-sincronizar" al pie de la tarjeta.
+- Los filtros en pastillas (`Chips` con `margenLateral`) se desplazan con el dedo de borde a borde de la pantalla; el buscador de Negocios ocupa todo el ancho. La paginación (`Paginacion`, botones de 44 px) no cambia.
 
 ## Sesión
 
@@ -70,7 +72,7 @@ En el detalle de un negocio con `suscripcion.estadoGuardado` "cancelada" (tambi�
 `PagosSuperadmin` (`GET /api/v1/superadmin/pagos?estado=&mes=&pagina=&limite=`): órdenes de la pasarela, de la más reciente a la más antigua. Filtros: Estado (`Desplegable`: Todos, Pendiente, Aprobada, Rechazada, Anulada) y Mes (no hay selector de mes en la app: campo de texto "ej: 2026-11"; un mes con otro formato muestra el error y no filtra). Total "N pagos" y `Paginacion`.
 
 - Desde 980 px de ventana: `Tabla` (Fecha, Negocio, Periodo, Monto, Estado, Referencia). Sigue siendo una sola parada de Tab: Enter en una fila no aprobada abre la re-sincronización (`puedeAbrir` / `ayudaFila` de `Tabla`); el botón "Re-sincronizar" de la fila es solo para el mouse (`focusable={false}`).
-- Menos de 980 px: tarjetas con los mismos datos y el botón al pie.
+- Menos de 980 px: tarjetas (`TarjetaLista`) con los mismos datos y el botón al pie.
 - "Re-sincronizar" (solo pagos no aprobados) abre `ModalAccion` con la explicación y llama `POST /pagos/:referencia/resincronizar`. El `mensaje` del backend se muestra arriba de la lista con su color (`activada` éxito; `ya_aprobada`, `pendiente`, `sin_registro` informativo; `rechazada`, `anulada` aviso) y la fila se reemplaza por el `pago` que devuelve. 404, 409, 502 y 503 muestran el mensaje del backend dentro de la ventana.
 
 ## Reglas de datos

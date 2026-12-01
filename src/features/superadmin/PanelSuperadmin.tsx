@@ -24,7 +24,7 @@ import PagosSuperadmin from "./PagosSuperadmin";
 import PqrsSuperadmin from "./PqrsSuperadmin";
 import { EstadoPqrs, FiltroEstado } from "./api";
 import { useSuperadmin } from "./SuperadminContext";
-import { useCelular } from "./useCelular";
+import { MARGEN_CELULAR, useCelular } from "./useCelular";
 import { useInactividad } from "./useInactividad";
 
 type Seccion = "inicio" | "negocios" | "pagos" | "pqrs" | "categorias" | "actividad";
@@ -291,6 +291,6 @@ const styles = StyleSheet.create({
   // minWidth 0: sin esto, una tabla ancha estira la columna más que la ventana y se corta en vez de desplazarse
   contenido: { flex: 1, minWidth: 0 },
   contenidoInterno: { padding: 32 },
-  contenidoMovil: { padding: 16 },
+  contenidoMovil: { padding: MARGEN_CELULAR },
   columna: { width: "100%", maxWidth: 1200, alignSelf: "center" },
 });

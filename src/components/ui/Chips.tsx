@@ -16,6 +16,9 @@ type Props<T extends string> = {
   opciones: readonly OpcionChip<T>[];
   valor: T;
   onCambiar: (id: T) => void;
+  // Margen del contenedor que la fila deshace para desplazarse de borde a borde de la pantalla
+  // (las pastillas no se cortan contra el margen); el primero y el último conservan ese margen
+  margenLateral?: number;
 };
 
 // Filtro de opciones excluyentes como pastillas que se desplazan en horizontal
@@ -23,13 +26,15 @@ export default function Chips<T extends string>({
   opciones,
   valor,
   onCambiar,
+  margenLateral,
 }: Props<T>) {
   const { colors } = useAppTheme();
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.fila}
+      style={margenLateral ? { marginHorizontal: -margenLateral } : undefined}
+      contentContainerStyle={[styles.fila, margenLateral ? { paddingHorizontal: margenLateral } : null]}
       keyboardShouldPersistTaps="handled"
     >
       {opciones.map((o) => {
