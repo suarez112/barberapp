@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { ComponentProps, useState } from "react";
 import { LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
 
@@ -9,6 +10,8 @@ export type Cifra = {
   detalle?: string;
   // Color solo donde la cifra pide una acción (ej. vencidos, por vencer)
   tono?: "peligro" | "aviso";
+  // Ícono decorativo a la izquierda del nombre, siempre en el color neutro del tema
+  icono?: ComponentProps<typeof Ionicons>["name"];
 };
 
 type Props = {
@@ -45,7 +48,15 @@ export default function FranjaCifras({ cifras, anchoMinimo = 150 }: Props) {
             i >= porFila && styles.divisorSuperior,
           ]}
         >
-          <Text style={[styles.titulo, { color: colors.textSecondary }]}>{c.titulo}</Text>
+          <View style={[styles.filaTitulo, porFila > 4 && styles.filaTituloAlineada]}>
+            {c.icono ? (
+              // Decorativo: el nombre y el valor ya se leen en la etiqueta de la cifra
+              <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Ionicons name={c.icono} size={17} color={colors.textSecondary} />
+              </View>
+            ) : null}
+            <Text style={[styles.titulo, { color: colors.textSecondary }]}>{c.titulo}</Text>
+          </View>
           <Text style={[styles.valor, { color: c.tono ? colorTono[c.tono] : colors.textPrimary }]}>{c.valor}</Text>
           {c.detalle ? <Text style={[styles.detalle, { color: colors.textSecondary }]}>{c.detalle}</Text> : null}
         </View>
@@ -59,7 +70,10 @@ const styles = StyleSheet.create({
   cifra: { flexGrow: 0, flexShrink: 0, paddingVertical: 16, paddingHorizontal: 20 },
   divisorIzquierdo: { borderLeftWidth: 1 },
   divisorSuperior: { borderTopWidth: 1 },
-  titulo: { fontSize: 13, fontWeight: "600" },
+  filaTitulo: { flexDirection: "row", alignItems: "center", gap: 6 },
+  // Con muchas cifras por fila los nombres largos pasan a dos líneas: reserva ese alto para que los números queden alineados
+  filaTituloAlineada: { minHeight: 36 },
+  titulo: { fontSize: 13, fontWeight: "600", flexShrink: 1 },
   valor: { fontSize: 30, fontWeight: "bold", marginTop: 4, fontVariant: ["tabular-nums"] },
   detalle: { fontSize: 12, marginTop: 4, lineHeight: 17 },
 });

@@ -10,15 +10,15 @@ import IngresosSuperadmin from "./IngresosSuperadmin";
 import { useCargar } from "./useCargar";
 
 // Color solo en las cifras que piden una acción, y solo si no son cero
-const CIFRAS: { clave: string; titulo: string; valor: (d: ResumenPlataforma) => number; tono?: Cifra["tono"] }[] = [
-  { clave: "total", titulo: "Total de negocios", valor: (d) => d.totalNegocios },
-  { clave: "prueba", titulo: "En prueba", valor: (d) => d.enPrueba },
-  { clave: "activos", titulo: "Activos", valor: (d) => d.activos },
-  { clave: "vencidos", titulo: "Vencidos", valor: (d) => d.vencidos, tono: "peligro" },
-  { clave: "porVencer", titulo: "Por vencer en 7 días", valor: (d) => d.porVencerEn7Dias, tono: "aviso" },
-  { clave: "suspendidos", titulo: "Suspendidos", valor: (d) => d.suspendidos },
-  { clave: "nuevos", titulo: "Nuevos este mes", valor: (d) => d.nuevosEsteMes },
-  { clave: "citas", titulo: "Citas de hoy", valor: (d) => d.citasHoy },
+const CIFRAS: { clave: string; icono: Cifra["icono"]; titulo: string; valor: (d: ResumenPlataforma) => number; tono?: Cifra["tono"] }[] = [
+  { clave: "total", icono: "storefront-outline", titulo: "Total de negocios", valor: (d) => d.totalNegocios },
+  { clave: "prueba", icono: "hourglass-outline", titulo: "En prueba", valor: (d) => d.enPrueba },
+  { clave: "activos", icono: "checkmark-circle-outline", titulo: "Activos", valor: (d) => d.activos },
+  { clave: "vencidos", icono: "alert-circle-outline", titulo: "Vencidos", valor: (d) => d.vencidos, tono: "peligro" },
+  { clave: "porVencer", icono: "time-outline", titulo: "Por vencer en 7 días", valor: (d) => d.porVencerEn7Dias, tono: "aviso" },
+  { clave: "suspendidos", icono: "pause-circle-outline", titulo: "Suspendidos", valor: (d) => d.suspendidos },
+  { clave: "nuevos", icono: "sparkles-outline", titulo: "Nuevos este mes", valor: (d) => d.nuevosEsteMes },
+  { clave: "citas", icono: "calendar-outline", titulo: "Citas de hoy", valor: (d) => d.citasHoy },
 ];
 
 type Props = {
@@ -63,7 +63,7 @@ export default function InicioSuperadmin({ onVerNegocio, onVerPorVencer, onVerPq
           <FranjaCifras
             cifras={CIFRAS.map((c) => {
               const valor = c.valor(resumen.datos!);
-              return { clave: c.clave, titulo: c.titulo, valor: formatearNumero(valor), tono: valor > 0 ? c.tono : undefined };
+              return { clave: c.clave, icono: c.icono, titulo: c.titulo, valor: formatearNumero(valor), tono: valor > 0 ? c.tono : undefined };
             })}
           />
         ) : null}
