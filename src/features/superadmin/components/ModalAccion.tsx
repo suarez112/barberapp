@@ -1,5 +1,5 @@
-import { ComponentRef, ReactNode, useEffect, useRef } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ComponentRef, ReactNode, useRef } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ANCHO_PANEL_ANCHO } from "@/components/layout/anchosPanel";
 import Boton from "@/components/ui/Boton";
 import VentanaFormulario from "@/components/ui/VentanaFormulario";
@@ -7,6 +7,7 @@ import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
 import { useCelular } from "../useCelular";
+import { hayOtraVentana, useEscapeCierra } from "../useEscapeCierra";
 
 type Props = {
   titulo: string;
@@ -42,31 +43,13 @@ export default function ModalAccion({
 }: Props) {
   const { colors } = useAppTheme();
   // Al abrir, el foco va al primer campo (no al fondo "Cerrar ventana"); sin campos, al título.
-  // Escape y la vuelta del foco al botón que la abrió las maneja el Modal: no cambian.
+  // La vuelta del foco al botón que la abrió la maneja el Modal.
   const refCampos = useRef<ComponentRef<typeof View>>(null);
   const refTitulo = useFocoAlAbrir(true, refCampos);
   const celular = useCelular();
 
-  // Escape cierra la ventana también con el foco en un campo: el campo de react-native-web detiene la
-  // tecla y el Modal no siempre la recibe. Se escucha en captura, antes de que el campo la detenga. Solo si ESTA es la única ventana abierta: con
-  // la lista de un Desplegable (u otro aviso) encima, Escape cierra primero esa. Al pulsar y no al
-  // soltar: al soltar, la lista ya se cerró y esta ventana vuelve a quedar sola.
-  const cerrarRef = useRef(onCerrar);
-  useEffect(() => {
-    cerrarRef.current = onCerrar;
-  });
-  useEffect(() => {
-    if (Platform.OS !== "web" || typeof document === "undefined" || enviando) return;
-    const alPulsar = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      const caja = refCampos.current as unknown as HTMLElement | null;
-      const dialogo = caja?.closest('[aria-modal="true"]');
-      const abiertos = document.querySelectorAll('[aria-modal="true"]');
-      if (dialogo && abiertos.length === 1 && abiertos[0] === dialogo) cerrarRef.current();
-    };
-    document.addEventListener("keydown", alPulsar, true);
-    return () => document.removeEventListener("keydown", alPulsar, true);
-  }, [enviando]);
+  // Escape la cierra también con el foco en un campo (ver useEscapeCierra)
+  useEscapeCierra(!enviando, onCerrar, refCampos);
 
   const avisoError = error ? (
     <View
@@ -100,7 +83,7 @@ export default function ModalAccion({
   // Escape del Modal (react-native-web): con otra ventana encima (la lista de un Desplegable, que aún
   // está en la página mientras se cierra) no cierra esta; así Escape cierra solo la lista.
   const alPedirCierre = () => {
-    if (Platform.OS === "web" && typeof document !== "undefined" && document.querySelectorAll('[aria-modal="true"]').length > 1) return;
+    if (hayOtraVentana()) return;
     onCerrar();
   };
 

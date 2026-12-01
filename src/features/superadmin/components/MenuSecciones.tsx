@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ComponentProps } from "react";
+import { ComponentProps, ComponentRef, useRef } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RADIO_HOJA } from "@/components/ui/medidasVentana";
@@ -7,6 +7,7 @@ import Tocable from "@/components/ui/Tocable";
 import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
 import { COLORES } from "@/theme/paleta";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { useEscapeCierra } from "../useEscapeCierra";
 
 export type OpcionSeccion<Id extends string> = {
   id: Id;
@@ -39,6 +40,8 @@ export default function MenuSecciones<Id extends string>({
   const { colors } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const refTitulo = useFocoAlAbrir(visible);
+  const refHoja = useRef<ComponentRef<typeof View>>(null);
+  useEscapeCierra(visible, onCerrar, refHoja);
 
   const opcion = (
     clave: string,
@@ -82,6 +85,7 @@ export default function MenuSecciones<Id extends string>({
         onPress={onCerrar}
       />
       <View
+        ref={refHoja}
         accessibilityViewIsModal
         style={[styles.hoja, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder, paddingBottom: 12 + bottom }]}
       >
