@@ -7,8 +7,8 @@
 ## Estructura (`features/superadmin/`)
 
 - `SuperadminScreen` (login o panel), `LoginSuperadmin` (correo, contraseña y código de 6 dígitos del autenticador, `POST /api/v1/superadmin/login`).
-- `PanelSuperadmin`: menú lateral en escritorio (Inicio, Negocios, PQRS, Actividad, cambio de tema, "Cerrar sesión"; solo íconos bajo 900 px).
-- Un archivo por sección: `InicioSuperadmin`, `NegociosSuperadmin` + `DetalleNegocio`, `PqrsSuperadmin` + `DetallePqrs`, `ActividadSuperadmin`.
+- `PanelSuperadmin`: menú lateral en escritorio (Inicio, Negocios, Pagos, PQRS, Categorías, Actividad, cambio de tema, "Cerrar sesión"; solo íconos bajo 900 px).
+- Un archivo por sección: `InicioSuperadmin`, `NegociosSuperadmin` + `DetalleNegocio`, `PagosSuperadmin`, `PqrsSuperadmin` + `DetallePqrs`, `ActividadSuperadmin`.
 - `api.ts` (todas las llamadas bajo `/api/v1/superadmin`), `useCargar.ts` (carga una lista con el token y conserva los datos previos mientras llega la siguiente página) y `components/` (`Tabla`, `Paginacion`, `ModalAccion`, `AccionNegocioModal`, `Ficha`, `EstadoCarga`, `Encabezado`).
 
 ## Sesión
@@ -46,6 +46,14 @@ Lista y detalle de negocios traen `fechaFin` y `diasDesdeFin` (fecha de fin meno
 ## Actividad de pagos
 
 `activar_plan` muestra su `detalle.pago` en una línea ("Transferencia · $60.000 · ref. 123456" o "Cortesía"). `resincronizar_pago` se lee "Re-sincronización de pago" con su `detalle.resultado` (ej. "Resultado: Error al consultar la pasarela"); `error_pasarela` tiene etiqueta propia por si llega como acción.
+
+## Pagos
+
+`PagosSuperadmin` (`GET /api/v1/superadmin/pagos?estado=&mes=&pagina=&limite=`): órdenes de la pasarela, de la más reciente a la más antigua. Filtros: Estado (`Desplegable`: Todos, Pendiente, Aprobada, Rechazada, Anulada) y Mes (no hay selector de mes en la app: campo de texto "ej: 2026-11"; un mes con otro formato muestra el error y no filtra). Total "N pagos" y `Paginacion`.
+
+- Desde 980 px de ventana: `Tabla` (Fecha, Negocio, Periodo, Monto, Estado, Referencia). Sigue siendo una sola parada de Tab: Enter en una fila no aprobada abre la re-sincronización (`puedeAbrir` / `ayudaFila` de `Tabla`); el botón "Re-sincronizar" de la fila es solo para el mouse (`focusable={false}`).
+- Menos de 980 px: tarjetas con los mismos datos y el botón al pie.
+- "Re-sincronizar" (solo pagos no aprobados) abre `ModalAccion` con la explicación y llama `POST /pagos/:referencia/resincronizar`. El `mensaje` del backend se muestra arriba de la lista con su color (`activada` éxito; `ya_aprobada`, `pendiente`, `sin_registro` informativo; `rechazada`, `anulada` aviso) y la fila se reemplaza por el `pago` que devuelve. 404, 409, 502 y 503 muestran el mensaje del backend dentro de la ventana.
 
 ## Reglas de datos
 

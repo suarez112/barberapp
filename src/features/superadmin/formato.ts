@@ -1,4 +1,4 @@
-import { AccionActividad, EstadoNegocio, EstadoPqrs, FiltroEstado } from "./api";
+import { AccionActividad, EstadoNegocio, EstadoPago, EstadoPqrs, FiltroEstado } from "./api";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
@@ -90,6 +90,13 @@ export const ESTADOS_PQRS: Record<EstadoPqrs, { texto: string; tono: TonoEstado 
   en_proceso: { texto: "En proceso", tono: "aviso" },
   resuelta: { texto: "Resuelta", tono: "exito" },
   cerrada: { texto: "Cerrada", tono: "apagado" },
+};
+
+export const ESTADOS_PAGO: Record<EstadoPago, { texto: string; tono: TonoEstado }> = {
+  pendiente: { texto: "Pendiente", tono: "aviso" },
+  aprobada: { texto: "Aprobada", tono: "exito" },
+  rechazada: { texto: "Rechazada", tono: "peligro" },
+  anulada: { texto: "Anulada", tono: "apagado" },
 };
 
 // Métodos de pago (activación manual del plan y desglose de ingresos)

@@ -24,6 +24,10 @@ type Props<T> = {
   // Qué se lee al llegar a una fila (para el lector de pantalla)
   etiquetaFila?: (fila: T) => string;
   onFila?: (fila: T) => void;
+  // Si devuelve false, esa fila no se abre (ni con clic ni con Enter); por defecto todas se abren
+  puedeAbrir?: (fila: T) => boolean;
+  // Qué hace Enter en la fila, para el lector de pantalla (por defecto "Abre el detalle")
+  ayudaFila?: string;
   vacio: string;
 };
 
@@ -39,7 +43,17 @@ type Elemento = ComponentRef<typeof View>;
 // Tabla de escritorio con roles de tabla. Es UNA sola parada de Tab: las flechas arriba/abajo
 // (e Inicio/Fin) mueven el foco entre filas y Enter abre la fila (tabindex itinerante).
 // Crece hasta llenar la columna; 860 px es solo el mínimo.
-export default function Tabla<T>({ titulo, columnas, filas, clave, etiquetaFila, onFila, vacio }: Props<T>) {
+export default function Tabla<T>({
+  titulo,
+  columnas,
+  filas,
+  clave,
+  etiquetaFila,
+  onFila,
+  puedeAbrir,
+  ayudaFila = "Abre el detalle",
+  vacio,
+}: Props<T>) {
   const { colors } = useAppTheme();
   const [activa, setActiva] = useState(0);
   const refFilas = useRef<(Elemento | null)[]>([]);
@@ -121,12 +135,12 @@ export default function Tabla<T>({ titulo, columnas, filas, clave, etiquetaFila,
               tabIndex: (i === indiceActivo ? 0 : -1) as 0 | -1,
               onFocus: () => setActiva(i),
             };
-            return onFila ? (
+            return onFila && (puedeAbrir?.(fila) ?? true) ? (
               // Enter (o clic) en la fila abre su detalle
               <Tocable
                 key={clave(fila)}
                 {...comun}
-                accessibilityHint="Abre el detalle"
+                accessibilityHint={ayudaFila}
                 onPress={() => onFila(fila)}
                 style={[styles.fila, { borderColor: colors.cardBorder }]}
               >

@@ -315,3 +315,37 @@ export const editarCategoria = (
     `${BASE}/categorias/${encodeURIComponent(id)}`,
     { method: "PATCH", body: cambios, token },
   );
+
+export type EstadoPago = "pendiente" | "aprobada" | "rechazada" | "anulada";
+
+// Una orden de pago (pasarela). monto en pesos; activadaEn es null mientras no activó el plan.
+export type PagoAdmin = {
+  referencia: string;
+  negocio: { id: string; codigoAcceso: string; nombre: string };
+  proveedor: string;
+  periodo: Periodo;
+  profesionales: number;
+  monto: number;
+  moneda: string;
+  estado: EstadoPago;
+  idExterno: string | null;
+  creadaEn: string;
+  activadaEn: string | null;
+  zonaHoraria?: string;
+};
+
+// De la más reciente a la más antigua; mes en formato AAAA-MM
+export const listarPagos = (
+  token: string,
+  filtros: { estado?: EstadoPago | ""; negocio?: string; mes?: string; pagina: number; limite: number },
+  signal?: AbortSignal,
+) => request<Pagina<PagoAdmin>>(`${BASE}/pagos${consulta(filtros)}`, { token, signal });
+
+export type ResultadoResincronizar = "activada" | "ya_aprobada" | "rechazada" | "anulada" | "pendiente" | "sin_registro";
+
+// Pregunta a la pasarela por el pago; si está aprobado, activa el plan (sin duplicar nada)
+export const resincronizarPago = (token: string, referencia: string) =>
+  request<{ resultado: ResultadoResincronizar; mensaje: string; pago: PagoAdmin }>(
+    `${BASE}/pagos/${encodeURIComponent(referencia)}/resincronizar`,
+    { method: "POST", token },
+  );
