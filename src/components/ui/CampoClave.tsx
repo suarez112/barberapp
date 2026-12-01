@@ -127,7 +127,15 @@ const styles = StyleSheet.create({
   campo: { marginBottom: 0 },
   // 46 px: la caja del campo mide 50 con o sin el ojo (sigue sobre el mínimo táctil de 44)
   // borderRadius: el anillo de foco sigue las esquinas de la caja (8 px menos su borde)
-  ojo: { width: 46, height: 46, borderRadius: 6, alignItems: "center", justifyContent: "center" },
+  // flexShrink 0: el ojo nunca se achica ni se sale; el texto cede el espacio
+  ojo: {
+    width: 46,
+    height: 46,
+    flexShrink: 0,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   requisitos: { marginTop: 6, gap: 2 },
   linea: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 20 },
   textoLinea: { fontSize: 12, lineHeight: 16 },
