@@ -5,7 +5,7 @@ import Boton from "@/components/ui/Boton";
 import Tocable from "@/components/ui/Tocable";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { EstadisticasPlataforma, IngresosPlataforma } from "../api";
-import { diasHastaFin, formatearNumero, formatearPesos, textoVencimiento } from "../formato";
+import { formatearNumero, formatearPesos, vencimientoNegocio } from "../formato";
 
 export type PqrsPendientes = { recibidas: number; enProceso: number };
 
@@ -19,8 +19,8 @@ type Props = {
   onVerPqrs: (estado: "recibida" | "en_proceso") => void;
 };
 
-// "Vence hoy", "Vence en 3 días" o, si ya pasó, "Venció hace 2 días"
-const dias = (n: { diasRestantes: number; diasDesdeFin?: number | null }) => textoVencimiento(diasHastaFin(n));
+// "Vence hoy" o "Vence en 3 días" (aquí solo llegan negocios en prueba o activos: nunca cancelados ni vencidos)
+const dias = (n: Parameters<typeof vencimientoNegocio>[0]) => vencimientoNegocio(n).texto;
 
 // Lo primero del Inicio: lo que pide una acción del superadmin, con su acceso directo
 export default function RequiereAtencion({ vencen, pqrs, cargos, onVerNegocio, onVerPorVencer, onVerPqrs }: Props) {
@@ -116,7 +116,8 @@ const styles = StyleSheet.create({
   tarjeta: { borderWidth: 1, borderRadius: 12, padding: 20, marginBottom: 16 },
   encabezado: { fontSize: 16, fontWeight: "bold", marginBottom: 12 },
   bloques: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
-  bloque: { flexGrow: 1, flexBasis: 280, gap: 8 },
+  // Se encoge en celulares angostos en vez de salirse de la tarjeta
+  bloque: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0, gap: 8 },
   titulo: { fontSize: 13, fontWeight: "600" },
   cantidad: { fontSize: 30, fontWeight: "bold", marginTop: 2, fontVariant: ["tabular-nums"] },
   detalle: { fontSize: 13, lineHeight: 18 },

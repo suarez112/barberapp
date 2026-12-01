@@ -39,9 +39,19 @@ Activar plan (período, "Cómo se pagó" y motivo opcional; antes de confirmar m
 
 En el detalle, todo campo vacío se muestra "—" y el correo del administrador abre `mailto:` (`components/EnlaceContacto`). El WhatsApp del negocio usa `contacto.whatsappUrl` del backend tal cual (pestaña nueva, 44 px de alto); sin él, "—".
 
-## Vencimiento
+## Estados y vencimiento
 
-Lista y detalle de negocios traen `fechaFin` y `diasDesdeFin` (fecha de fin menos hoy). `textoVencimiento` (en `formato.ts`) lo escribe: negativo "Venció hace N días" ("hace 1 día"), 0 "Vence hoy", positivo "Vence en N días"; sin `diasDesdeFin` usa `diasRestantes`. Se usa en la columna "Vencimiento" de Negocios (con la fecha debajo), en la insignia y la ficha del detalle ("Fecha de fin" con `formatearFecha`) y en "Requiere atención".
+Estados de un negocio (`estado` del backend), cada uno con nombre y color propios en `ESTADOS_NEGOCIO` (`formato.ts`; `estadoNegocio()` muestra uno desconocido con su nombre, en gris, nunca como "Vencido"): En prueba (azul), Activo (verde), Vencido (rojo), Suspendido (gris) y Cancelado (violeta, `colors.canceladoTexto` en `theme/paleta.ts`). Cancelado = el administrador eliminó su cuenta: el negocio está bloqueado aunque su fecha de fin sea futura. Suspendido manda sobre Cancelado. Los filtros de Negocios incluyen "Cancelados" (`estado=cancelado`); Vencidos y Por vencer ya no traen cancelados. El Inicio muestra `resumen.cancelados` en la franja de cifras (filas parejas: 5 + 4) y la barra "Cancelados" en "Negocios por estado"; las cifras por estado suman `totalNegocios`.
+
+Lista y detalle traen `fechaFin` y `diasDesdeFin` (fecha de fin menos hoy). `vencimientoNegocio` (en `formato.ts`) decide el texto según el estado; solo En prueba y Activo llevan cuenta regresiva (`textoVencimiento`: negativo "Venció hace N días", 0 "Vence hoy", positivo "Vence en N días"; sin `diasDesdeFin` usa `diasRestantes`):
+
+- Vencido: "Venció hace N días" (o solo "Vencido"), nunca "Vence en…".
+- Cancelado: "Cancelado · pagado hasta 14 nov 2027" si la fecha de fin es hoy o futura, "Cancelado · terminó el 11 nov 2026" si ya pasó y solo "Cancelado" sin fecha. En la tabla, como la insignia ya dice Cancelado, la columna muestra "Pagado hasta" / "Terminó el" con la fecha debajo.
+- Suspendido: "Suspendido", sin cuenta regresiva.
+
+Se usa en la columna "Vencimiento" de Negocios, en la insignia del detalle (`detalle`, sin repetir el estado; hasta 2 líneas en celular), en la fila "Vencimiento" de la ficha Suscripción y en "Requiere atención".
+
+En el detalle de un negocio con `suscripcion.estadoGuardado` "cancelada" (también si está suspendido) no aparecen Activar plan ni Extender prueba (el backend responde 409) y en su lugar se lee "Este negocio fue cancelado por su administrador". Suspender y Reactivar siguen: el backend los permite en un cancelado. "Administrador(a): Cuenta eliminada" va en gris, como dato y no como error.
 
 ## Actividad de pagos
 

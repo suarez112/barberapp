@@ -211,6 +211,7 @@ export default function PagosSuperadmin() {
     aviso: colors.avisoTexto,
     peligro: colors.peligroTexto,
     apagado: colors.apagadoTexto,
+    cancelado: colors.canceladoTexto,
   };
 
   return (

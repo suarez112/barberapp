@@ -31,7 +31,8 @@ export default function Ficha({ titulo, filas }: Props) {
 }
 
 const styles = StyleSheet.create({
-  tarjeta: { flexGrow: 1, flexBasis: 320, borderWidth: 1, borderRadius: 12, padding: 20 },
+  // Se encoge en pantallas angostas (320–360 px) en vez de salirse por la derecha
+  tarjeta: { flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0, borderWidth: 1, borderRadius: 12, padding: 20 },
   titulo: { fontSize: 12, fontWeight: "bold", letterSpacing: 1, marginBottom: 12 },
   fila: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 16, paddingVertical: 6 },
   dato: { fontSize: 14 },

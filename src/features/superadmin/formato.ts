@@ -67,14 +67,20 @@ export const diasHastaFin = (n: { diasDesdeFin?: number | null; diasRestantes: n
   typeof n.diasDesdeFin === "number" ? n.diasDesdeFin : n.diasRestantes;
 
 // Tono de una insignia de estado: el punto de color sale de colors.<tono>Texto (cambia con el tema)
-export type TonoEstado = "info" | "exito" | "peligro" | "aviso" | "apagado";
+export type TonoEstado = "info" | "exito" | "peligro" | "aviso" | "apagado" | "cancelado";
 
-export const ESTADOS_NEGOCIO: Record<EstadoNegocio, { texto: string; tono: TonoEstado }> = {
-  prueba: { texto: "En prueba", tono: "info" },
-  activo: { texto: "Activo", tono: "exito" },
-  vencido: { texto: "Vencido", tono: "peligro" },
-  suspendido: { texto: "Suspendido", tono: "apagado" },
+// Nombre y tono de cada estado de un negocio. Cada estado tiene los suyos: ninguno cae en "Vencido".
+export const ESTADOS_NEGOCIO: Record<EstadoNegocio, { texto: string; tono: TonoEstado; plural: string }> = {
+  prueba: { texto: "En prueba", tono: "info", plural: "En prueba" },
+  activo: { texto: "Activo", tono: "exito", plural: "Activos" },
+  vencido: { texto: "Vencido", tono: "peligro", plural: "Vencidos" },
+  suspendido: { texto: "Suspendido", tono: "apagado", plural: "Suspendidos" },
+  cancelado: { texto: "Cancelado", tono: "cancelado", plural: "Cancelados" },
 };
+
+// Estado de un negocio para mostrar; uno que el panel aún no conoce se muestra con su nombre, en gris
+export const estadoNegocio = (estado: string) =>
+  ESTADOS_NEGOCIO[estado as EstadoNegocio] ?? { texto: estado, tono: "apagado" as TonoEstado, plural: estado };
 
 export const FILTROS_ESTADO: { id: FiltroEstado | "todos"; label: string }[] = [
   { id: "todos", label: "Todos" },
@@ -83,7 +89,58 @@ export const FILTROS_ESTADO: { id: FiltroEstado | "todos"; label: string }[] = [
   { id: "por_vencer", label: "Por vencer" },
   { id: "vencido", label: "Vencidos" },
   { id: "suspendido", label: "Suspendidos" },
+  { id: "cancelado", label: "Cancelados" },
 ];
+
+export type Vencimiento = {
+  // Texto completo (columna Vencimiento y fila del detalle): "Vence en 3 días", "Cancelado · pagado hasta 14 nov 2027"
+  texto: string;
+  // Lo que va tras el nombre del estado en su insignia (sin repetir el estado); undefined si no hay nada que agregar
+  detalle?: string;
+  // Para la tabla, que ya muestra el estado en su insignia y la fecha en una segunda línea: "Pagado hasta"
+  sinFecha?: string;
+  // Color del texto: "aviso" o "peligro" solo cuando la fecha pide una acción
+  tono: "normal" | "aviso" | "peligro" | "apagado";
+};
+
+// Vencimiento de un negocio según su estado. Solo En prueba y Activo llevan cuenta regresiva:
+// - Vencido: "Venció hace N días" (nunca "Vence en…").
+// - Cancelado: "Cancelado · pagado hasta <fecha>" si su fin es hoy o después, "Cancelado · terminó el <fecha>"
+//   si ya pasó y solo "Cancelado" sin fecha.
+// - Suspendido: sin cuenta regresiva.
+export const vencimientoNegocio = (n: {
+  estado: string;
+  diasDesdeFin?: number | null;
+  diasRestantes: number | null;
+  fechaFin?: string | null;
+}): Vencimiento => {
+  const d = diasHastaFin(n);
+  switch (n.estado) {
+    case "prueba":
+    case "activo": {
+      const texto = textoVencimiento(d);
+      if (typeof d !== "number") return { texto, tono: "apagado" };
+      return { texto, detalle: texto, tono: d < 0 ? "peligro" : d <= 7 ? "aviso" : "normal" };
+    }
+    case "vencido": {
+      if (typeof d === "number" && d < 0) {
+        const texto = textoVencimiento(d);
+        return { texto, detalle: texto, tono: "peligro" };
+      }
+      return { texto: "Vencido", tono: "peligro" };
+    }
+    case "cancelado": {
+      if (!n.fechaFin) return { texto: "Cancelado", tono: "apagado" };
+      const verbo = typeof d === "number" && d < 0 ? "terminó el" : "pagado hasta";
+      const detalle = `${verbo} ${formatearFecha(n.fechaFin)}`;
+      return { texto: `Cancelado · ${detalle}`, detalle, sinFecha: verbo === "terminó el" ? "Terminó el" : "Pagado hasta", tono: "apagado" };
+    }
+    case "suspendido":
+      return { texto: "Suspendido", tono: "apagado" };
+    default:
+      return { texto: "—", tono: "apagado" };
+  }
+};
 
 export const ESTADOS_PQRS: Record<EstadoPqrs, { texto: string; tono: TonoEstado }> = {
   recibida: { texto: "Recibida", tono: "info" },

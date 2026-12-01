@@ -34,7 +34,8 @@ export default function TarjetaGrafico({ titulo, subtitulo, ancha = false, child
 }
 
 const styles = StyleSheet.create({
-  tarjeta: { flexGrow: 1, flexBasis: 440, borderWidth: 1, borderRadius: 12, padding: 20 },
+  // Se encoge en celulares (320–390 px) en vez de salirse de la pantalla
+  tarjeta: { flexGrow: 1, flexShrink: 1, flexBasis: 440, minWidth: 0, borderWidth: 1, borderRadius: 12, padding: 20 },
   ancha: { flexBasis: "100%" },
   cabecera: { marginBottom: 12 },
   titulo: { fontSize: 16, fontWeight: "bold" },

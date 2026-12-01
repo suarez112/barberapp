@@ -17,6 +17,8 @@ const CIFRAS: { clave: string; icono: Cifra["icono"]; titulo: string; valor: (d:
   { clave: "vencidos", icono: "alert-circle-outline", titulo: "Vencidos", valor: (d) => d.vencidos, tono: "peligro" },
   { clave: "porVencer", icono: "time-outline", titulo: "Por vencer en 7 días", valor: (d) => d.porVencerEn7Dias, tono: "aviso" },
   { clave: "suspendidos", icono: "pause-circle-outline", titulo: "Suspendidos", valor: (d) => d.suspendidos },
+  // Cuenta eliminada por su administrador: no cuentan como vencidos ni por vencer
+  { clave: "cancelados", icono: "close-circle-outline", titulo: "Cancelados", valor: (d) => d.cancelados ?? 0 },
   { clave: "nuevos", icono: "sparkles-outline", titulo: "Nuevos este mes", valor: (d) => d.nuevosEsteMes },
   { clave: "citas", icono: "calendar-outline", titulo: "Citas de hoy", valor: (d) => d.citasHoy },
 ];
@@ -61,6 +63,7 @@ export default function InicioSuperadmin({ onVerNegocio, onVerPorVencer, onVerPq
       >
         {resumen.datos ? (
           <FranjaCifras
+            filasParejas
             cifras={CIFRAS.map((c) => {
               const valor = c.valor(resumen.datos!);
               return { clave: c.clave, icono: c.icono, titulo: c.titulo, valor: formatearNumero(valor), tono: valor > 0 ? c.tono : undefined };

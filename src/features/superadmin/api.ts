@@ -2,7 +2,7 @@ import { request } from "../../services/api/http";
 
 const BASE = "/api/v1/superadmin";
 
-export type EstadoNegocio = "prueba" | "activo" | "vencido" | "suspendido";
+export type EstadoNegocio = "prueba" | "activo" | "vencido" | "suspendido" | "cancelado";
 // "por_vencer" solo existe como filtro de la lista
 export type FiltroEstado = EstadoNegocio | "por_vencer";
 export type PlanEquipoId = "emprendedor" | "equipo" | "pro";
@@ -24,6 +24,8 @@ export type ResumenPlataforma = {
   activos: number;
   vencidos: number;
   suspendidos: number;
+  // Negocios cuya cuenta eliminó su administrador. enPrueba + activos + vencidos + suspendidos + cancelados = totalNegocios
+  cancelados: number;
   nuevosEsteMes: number;
   porVencerEn7Dias: number;
   citasHoy: number;

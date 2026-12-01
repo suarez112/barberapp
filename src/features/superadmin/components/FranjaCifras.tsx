@@ -18,16 +18,19 @@ type Props = {
   cifras: Cifra[];
   // Ancho mínimo de cada cifra: con menos espacio pasan a la fila siguiente
   anchoMinimo?: number;
+  // Reparte las cifras en filas del mismo largo (ej. 9 cifras: 5 + 4, no 8 + 1)
+  filasParejas?: boolean;
 };
 
 // Una sola franja de cifras: sin cajas internas, separadas por divisores finos, números grandes
 // con cifras de ancho fijo (tabular-nums) y color solo en las que piden acción.
-export default function FranjaCifras({ cifras, anchoMinimo = 150 }: Props) {
+export default function FranjaCifras({ cifras, anchoMinimo = 150, filasParejas = false }: Props) {
   const { colors } = useAppTheme();
   const [ancho, setAncho] = useState(0);
   // Cuántas caben por fila: el divisor va a la izquierda salvo en la primera de cada fila,
   // y arriba en las filas siguientes
-  const porFila = Math.max(1, Math.min(cifras.length, Math.floor(ancho / anchoMinimo) || cifras.length));
+  const caben = Math.max(1, Math.min(cifras.length, Math.floor(ancho / anchoMinimo) || cifras.length));
+  const porFila = filasParejas ? Math.ceil(cifras.length / Math.ceil(cifras.length / caben)) : caben;
   const alMedir = (e: LayoutChangeEvent) => setAncho(e.nativeEvent.layout.width);
   const colorTono = { peligro: colors.peligroTexto, aviso: colors.avisoTexto };
 

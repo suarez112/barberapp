@@ -11,14 +11,13 @@ import InsigniaEstado from "./components/InsigniaEstado";
 import EnlaceContacto from "./components/EnlaceContacto";
 import Ficha from "./components/Ficha";
 import {
-  diasHastaFin,
-  ESTADOS_NEGOCIO,
+  estadoNegocio,
   formatearFecha,
   formatearNumero,
   formatearPesos,
   nombreAccion,
   resumirDetalle,
-  textoVencimiento,
+  vencimientoNegocio,
 } from "./formato";
 import { useCargar } from "./useCargar";
 
@@ -39,8 +38,11 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
   const { colors } = useAppTheme();
   const { datos: n, cargando, error, recargar } = useCargar((token, signal) => obtenerNegocio(token, id, signal), id);
   const [accion, setAccion] = useState<TipoAccion | null>(null);
-  // "Venció hace 5 días", "Vence hoy" o "Vence en 3 días"
-  const vencimiento = n ? textoVencimiento(diasHastaFin(n)) : "—";
+  // Según el estado: "Vence en 3 días", "Venció hace 5 días", "Cancelado · pagado hasta 14 nov 2027"…
+  const vencimiento = n ? vencimientoNegocio({ ...n, fechaFin: n.fechaFin ?? n.suscripcion.fechaFin }) : null;
+  // Cancelado por su administrador (cuenta eliminada). Se mira el estado guardado y no solo el calculado,
+  // porque un cancelado que además está suspendido se muestra como "Suspendido".
+  const cancelado = n?.suscripcion.estadoGuardado === "cancelada";
 
   const volver = (
     <Tocable
@@ -68,19 +70,29 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                 </Text>
                 <Text style={[styles.codigo, { color: colors.textSecondary }]}>Código: {n.codigoAcceso}</Text>
               </View>
-              <InsigniaEstado {...ESTADOS_NEGOCIO[n.estado]} detalle={vencimiento === "—" ? undefined : vencimiento} />
+              <View style={styles.insignia}>
+                <InsigniaEstado {...estadoNegocio(n.estado)} detalle={vencimiento?.detalle} lineas={2} />
+              </View>
             </View>
 
             <View style={styles.acciones}>
-              {n.suscripcion.estadoGuardado !== "cancelada" ? (
+              {cancelado ? (
+                // El backend rechaza Activar plan y Extender prueba en un negocio cancelado (409)
+                <View style={[styles.aviso, { borderColor: colors.cardBorder, backgroundColor: colors.cardBg }]}>
+                  <Ionicons name="information-circle-outline" size={18} color={colors.canceladoTexto} />
+                  <Text style={[styles.textoAviso, { color: colors.textPrimary }]}>
+                    Este negocio fue cancelado por su administrador
+                  </Text>
+                </View>
+              ) : (
                 <Boton
                   titulo="ACTIVAR PLAN"
                   ayuda="Abre una ventana para activar o cambiar el plan"
                   onPress={() => setAccion("plan")}
                   style={styles.accion}
                 />
-              ) : null}
-              {n.suscripcion.estadoGuardado === "trial" ? (
+              )}
+              {!cancelado && n.suscripcion.estadoGuardado === "trial" ? (
                 <Boton
                   titulo="EXTENDER PRUEBA"
                   ayuda="Abre una ventana para sumar días a la prueba gratuita"
@@ -116,7 +128,17 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                   ["Dirección", texto(n.direccion)],
                   ["Ubicación", texto([n.municipio, n.departamento].filter(Boolean).join(", "))],
                   ["Registro", formatearFecha(n.fechaRegistro)],
-                  ["Administrador(a)", texto(n.administradora?.nombre)],
+                  [
+                    "Administrador(a)",
+                    cancelado ? (
+                      // Cuenta eliminada: es un dato, no un error (en gris, sin negrita)
+                      <Text key="administradora" style={[styles.dato, { color: colors.textSecondary }]}>
+                        {n.administradora?.nombre?.trim() || "Cuenta eliminada"}
+                      </Text>
+                    ) : (
+                      texto(n.administradora?.nombre)
+                    ),
+                  ],
                   [
                     "Correo",
                     <EnlaceContacto
@@ -147,7 +169,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                   ["Periodo", texto(n.plan)],
                   ["Último pago", formatearFecha(n.suscripcion.fechaPago)],
                   ["Fecha de fin", formatearFecha(n.fechaFin ?? n.suscripcion.fechaFin)],
-                  ["Vencimiento", vencimiento],
+                  ["Vencimiento", vencimiento?.texto ?? "—"],
                   ["Fin de la prueba", formatearFecha(n.suscripcion.finDePrueba)],
                   ["Días de prueba sumados", formatearNumero(n.suscripcion.diasPruebaSumados)],
                 ]}
@@ -219,11 +241,34 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
 const styles = StyleSheet.create({
   volver: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, marginBottom: 8, alignSelf: "flex-start" },
   textoVolver: { fontSize: 14, fontWeight: "600", textDecorationLine: "underline" },
-  titulo: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 16 },
-  nombre: { flex: 1 },
+  // La insignia pasa debajo del nombre cuando no caben en una fila (celular)
+  titulo: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: 16,
+    rowGap: 8,
+    marginBottom: 16,
+  },
+  nombre: { flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0 },
+  insignia: { flexShrink: 1, maxWidth: "100%" },
   h1: { fontSize: 26, fontWeight: "bold" },
   codigo: { fontSize: 14, marginTop: 4 },
   acciones: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 24 },
   accion: { minWidth: 180, marginTop: 0 },
+  aviso: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderRadius: 8,
+    flexShrink: 1,
+  },
+  textoAviso: { fontSize: 14, fontWeight: "600", flexShrink: 1 },
+  dato: { fontSize: 14, flexShrink: 1, textAlign: "right" },
   rejilla: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
 });

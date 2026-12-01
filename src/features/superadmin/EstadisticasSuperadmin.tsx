@@ -2,20 +2,13 @@ import { StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { EstadisticasPlataforma, EstadoNegocio } from "./api";
 import EstadoCarga from "./components/EstadoCarga";
-import { formatearDiaMes, formatearMes, formatearNumero } from "./formato";
+import { estadoNegocio, formatearDiaMes, formatearMes, formatearNumero } from "./formato";
 import GraficoBarras, { BarraDato } from "./graficos/GraficoBarras";
 import { useColoresGrafico } from "./graficos/colores";
 import GraficoColumnas from "./graficos/GraficoColumnas";
 import GraficoLinea from "./graficos/GraficoLinea";
 import TarjetaGrafico from "./graficos/TarjetaGrafico";
 import { Carga } from "./useCargar";
-
-const ETIQUETA_ESTADO: Record<EstadoNegocio, string> = {
-  prueba: "En prueba",
-  activo: "Activos",
-  vencido: "Vencidos",
-  suspendido: "Suspendidos",
-};
 
 type Props = { carga: Carga<EstadisticasPlataforma> };
 
@@ -41,14 +34,15 @@ function Graficos({ e }: { e: EstadisticasPlataforma }) {
     activo: colors.exitoTexto,
     vencido: colors.peligroTexto,
     suspendido: colors.apagadoTexto,
+    cancelado: colors.canceladoTexto,
   };
 
   const nuevosPorMes = e.negociosNuevosPorMes.map((p) => ({ etiqueta: formatearMes(p.mes), valor: p.total }));
   const citasPorDia = e.citasPorDia.map((p) => ({ etiqueta: formatearDiaMes(p.dia), valor: p.total }));
   const porEstado: BarraDato[] = e.negociosPorEstado.map((f) => ({
-    etiqueta: ETIQUETA_ESTADO[f.estado],
+    etiqueta: estadoNegocio(f.estado).plural,
     valor: f.total,
-    color: colorEstado[f.estado],
+    color: colorEstado[f.estado] ?? colors.apagadoTexto,
   }));
   const departamentos: BarraDato[] = e.topDepartamentos.map((f) => ({ etiqueta: f.departamento, valor: f.total }));
 
