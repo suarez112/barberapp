@@ -7,9 +7,17 @@
 ## Estructura (`features/superadmin/`)
 
 - `SuperadminScreen` (login o panel), `LoginSuperadmin` (correo, contraseña y código de 6 dígitos del autenticador, `POST /api/v1/superadmin/login`).
-- `PanelSuperadmin`: menú lateral en escritorio (Inicio, Negocios, Pagos, PQRS, Categorías, Actividad, cambio de tema, "Cerrar sesión"; solo íconos bajo 900 px).
+- `PanelSuperadmin`: desde 980 px (`ANCHO_PANEL_ANCHO`, el mismo corte del panel de Admin) menú lateral (Inicio, Negocios, Pagos, PQRS, Categorías, Actividad, cambio de tema, "Cerrar sesión"). Ingresos y Estadísticas no son secciones: van dentro de Inicio.
 - Un archivo por sección: `InicioSuperadmin`, `NegociosSuperadmin` + `DetalleNegocio`, `PagosSuperadmin`, `PqrsSuperadmin` + `DetallePqrs`, `ActividadSuperadmin`.
 - `api.ts` (todas las llamadas bajo `/api/v1/superadmin`), `useCargar.ts` (carga una lista con el token y conserva los datos previos mientras llega la siguiente página) y `components/` (`Tabla`, `Paginacion`, `ModalAccion`, `AccionNegocioModal`, `Ficha`, `EstadoCarga`, `Encabezado`).
+
+## Modo celular (menos de 980 px)
+
+`useCelular()` (ventana < `ANCHO_PANEL_ANCHO`) decide el modo; desde 980 px todo se ve como en el computador.
+
+- Cabecera de 56 px como la de Admin: ☰ "Menú del panel" (`BotonCabecera`), el nombre de la app y la sección actual, y `BotonTema`.
+- `components/MenuSecciones`: hoja desde abajo (mismo estilo que `MenuCabecera`) con las secciones, la actual resaltada como en el menú lateral de Admin (`activoBg` + borde amarillo, ✓ y `aria-current`), el correo y "Cerrar sesión". Respeta el área segura de abajo, se cierra con Escape, tocando fuera o al elegir una sección; al abrir, el foco va a su título.
+- El contenido usa 16 px de margen y deja libre el área segura de abajo.
 
 ## Sesión
 
