@@ -1,5 +1,6 @@
 import { ComponentRef, ReactNode, useRef } from "react";
 import {
+  DimensionValue,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
+import { useTecladoWeb } from "@/hooks/useTecladoWeb";
 import { COLORES } from "@/theme/paleta";
 import BotonIcono from "./BotonIcono";
 import { ANCHO_CENTRADA, RADIO_HOJA } from "./medidasVentana";
@@ -24,16 +26,33 @@ type Props = {
   onCerrar: () => void;
   // Mientras guarda no se puede cerrar
   ocupado?: boolean;
+  // Desde este ancho va centrada (por defecto ANCHO_CENTRADA); por debajo, hoja desde abajo
+  anchoCentrada?: number;
+  // Alto máximo de la hoja (por defecto "92%")
+  altoMaximoHoja?: DimensionValue;
+  // En la web, la hoja sube sobre el teclado del celular (por defecto no)
+  sobreTecladoWeb?: boolean;
   children: ReactNode;
 };
 
 // Ventana modal para un formulario (editar un integrante, tu perfil...). El fondo no la
 // cierra al tocarlo, para no perder lo que se llenó: se cierra con la X o con Cancelar.
-export default function VentanaFormulario({ visible, titulo, descripcion, onCerrar, ocupado = false, children }: Props) {
+export default function VentanaFormulario({
+  visible,
+  titulo,
+  descripcion,
+  onCerrar,
+  ocupado = false,
+  anchoCentrada = ANCHO_CENTRADA,
+  altoMaximoHoja,
+  sobreTecladoWeb = false,
+  children,
+}: Props) {
   const { colors } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const centrada = width >= ANCHO_CENTRADA;
+  const centrada = width >= anchoCentrada;
+  const teclado = useTecladoWeb(sobreTecladoWeb && visible && !centrada);
   const cerrar = ocupado ? () => {} : onCerrar;
   // Al abrir, el foco va al primer campo del formulario (o al título si no hay campos)
   const refContenido = useRef<ComponentRef<typeof View>>(null);
@@ -50,7 +69,7 @@ export default function VentanaFormulario({ visible, titulo, descripcion, onCerr
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={[styles.raiz, centrada ? styles.raizCentrada : styles.raizHoja]}
+        style={[styles.raiz, centrada ? styles.raizCentrada : styles.raizHoja, teclado > 0 && { paddingBottom: teclado }]}
       >
         <View style={[styles.fondo, { backgroundColor: COLORES.velo }]} />
         <View
@@ -58,6 +77,7 @@ export default function VentanaFormulario({ visible, titulo, descripcion, onCerr
           style={[
             styles.ventana,
             centrada ? styles.centrada : styles.hoja,
+            !centrada && altoMaximoHoja !== undefined && { maxHeight: altoMaximoHoja },
             {
               backgroundColor: colors.bg,
               borderColor: colors.cardBorder,
