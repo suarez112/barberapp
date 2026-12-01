@@ -20,6 +20,7 @@ import {
   vencimientoNegocio,
 } from "./formato";
 import { useCargar } from "./useCargar";
+import { useCelular } from "./useCelular";
 
 const SUSCRIPCION: Record<string, string> = {
   trial: "Prueba gratuita",
@@ -36,6 +37,7 @@ type Props = { id: string; onVolver: () => void };
 // Detalle de un negocio (solo cifras: nunca datos de sus clientes) y sus acciones
 export default function DetalleNegocio({ id, onVolver }: Props) {
   const { colors } = useAppTheme();
+  const celular = useCelular();
   const { datos: n, cargando, error, recargar } = useCargar((token, signal) => obtenerNegocio(token, id, signal), id);
   const [accion, setAccion] = useState<TipoAccion | null>(null);
   // Según el estado: "Vence en 3 días", "Venció hace 5 días", "Cancelado · pagado hasta 14 nov 2027"…
@@ -63,9 +65,9 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
       <EstadoCarga cargando={cargando} error={error} hayDatos={n !== null} onReintentar={recargar}>
         {n ? (
           <View>
-            <View style={styles.titulo}>
-              <View style={styles.nombre}>
-                <Text accessibilityRole="header" style={[styles.h1, { color: colors.textPrimary }]}>
+            <View style={[styles.titulo, celular && styles.tituloCelular]}>
+              <View style={[styles.nombre, celular && styles.nombreCelular]}>
+                <Text accessibilityRole="header" style={[styles.h1, celular && styles.h1Celular, { color: colors.textPrimary }]}>
                   {n.nombre}
                 </Text>
                 <Text style={[styles.codigo, { color: colors.textSecondary }]}>Código: {n.codigoAcceso}</Text>
@@ -75,7 +77,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
               </View>
             </View>
 
-            <View style={styles.acciones}>
+            <View style={[styles.acciones, celular && styles.accionesCelular]}>
               {cancelado ? (
                 // El backend rechaza Activar plan y Extender prueba en un negocio cancelado (409)
                 <View style={[styles.aviso, { borderColor: colors.cardBorder, backgroundColor: colors.cardBg }]}>
@@ -89,7 +91,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                   titulo="ACTIVAR PLAN"
                   ayuda="Abre una ventana para activar o cambiar el plan"
                   onPress={() => setAccion("plan")}
-                  style={styles.accion}
+                  style={celular ? styles.accionCelular : styles.accion}
                 />
               )}
               {!cancelado && n.suscripcion.estadoGuardado === "trial" ? (
@@ -98,7 +100,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                   ayuda="Abre una ventana para sumar días a la prueba gratuita"
                   variante="secundario"
                   onPress={() => setAccion("prueba")}
-                  style={styles.accion}
+                  style={celular ? styles.accionCelular : styles.accion}
                 />
               ) : null}
               {n.suspension ? (
@@ -107,7 +109,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                   ayuda="Abre una ventana para quitar la suspensión"
                   variante="secundario"
                   onPress={() => setAccion("reactivar")}
-                  style={styles.accion}
+                  style={celular ? styles.accionCelular : styles.accion}
                 />
               ) : (
                 <Boton
@@ -115,12 +117,12 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                   ayuda="Abre una ventana para suspender el negocio"
                   variante="peligro"
                   onPress={() => setAccion("suspender")}
-                  style={styles.accion}
+                  style={celular ? styles.accionCelular : styles.accion}
                 />
               )}
             </View>
 
-            <View style={styles.rejilla}>
+            <View style={[styles.rejilla, celular && styles.rejillaCelular]}>
               <Ficha
                 titulo="Negocio"
                 filas={[
@@ -144,6 +146,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                     <EnlaceContacto
                       key="correo"
                       tipo="correo"
+                      partir={celular}
                       valor={n.administradora?.correo}
                       nombre={n.administradora?.nombre?.trim() || n.nombre}
                     />,
@@ -153,6 +156,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                     <EnlaceContacto
                       key="whatsapp"
                       tipo="whatsapp"
+                      partir={celular}
                       valor={n.contacto?.whatsappUrl ? n.contacto.whatsapp || "Abrir WhatsApp" : null}
                       href={n.contacto?.whatsappUrl}
                       nombre={n.nombre}
@@ -209,6 +213,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
               />
               <Ficha
                 titulo="Actividad reciente"
+                apilada
                 filas={
                   n.actividadReciente.length === 0
                     ? [["Sin acciones", "—"]]
@@ -271,4 +276,11 @@ const styles = StyleSheet.create({
   textoAviso: { fontSize: 14, fontWeight: "600", flexShrink: 1 },
   dato: { fontSize: 14, flexShrink: 1, textAlign: "right" },
   rejilla: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
+  // Celular: nombre, código e insignia uno debajo del otro; acciones a todo el ancho; fichas en una columna
+  tituloCelular: { flexDirection: "column", alignItems: "flex-start" },
+  nombreCelular: { flexBasis: "auto", alignSelf: "stretch" },
+  h1Celular: { fontSize: 22 },
+  accionesCelular: { flexDirection: "column", flexWrap: "nowrap", alignItems: "stretch" },
+  accionCelular: { marginTop: 0 },
+  rejillaCelular: { flexDirection: "column", flexWrap: "nowrap", gap: 12 },
 });
