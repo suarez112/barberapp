@@ -12,6 +12,10 @@ type Props = {
   ayudaConfirmar: string;
   destructivo?: boolean;
   enviando: boolean;
+  // El botón de confirmar sigue apagado hasta completar lo obligatorio
+  bloqueado?: boolean;
+  // Error del servidor que se muestra dentro de la ventana, encima de los botones
+  error?: string | null;
   onConfirmar: () => void;
   onCerrar: () => void;
   children: ReactNode;
@@ -25,6 +29,8 @@ export default function ModalAccion({
   ayudaConfirmar,
   destructivo = false,
   enviando,
+  bloqueado = false,
+  error = null,
   onConfirmar,
   onCerrar,
   children,
@@ -61,11 +67,20 @@ export default function ModalAccion({
               <Text style={[styles.descripcion, { color: colors.textSecondary }]}>{descripcion}</Text>
             ) : null}
             <View ref={refCampos}>{children}</View>
+            {error ? (
+              <View
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+                style={[styles.error, { borderColor: colors.error, backgroundColor: colors.inputBg }]}
+              >
+                <Text style={[styles.textoError, { color: colors.error }]}>{error}</Text>
+              </View>
+            ) : null}
             <Boton
               titulo={enviando ? "ENVIANDO..." : textoConfirmar}
               ayuda={ayudaConfirmar}
               variante={destructivo ? "peligro" : "primario"}
-              deshabilitado={enviando}
+              deshabilitado={enviando || bloqueado}
               onPress={onConfirmar}
               style={styles.confirmar}
             />
@@ -90,4 +105,6 @@ const styles = StyleSheet.create({
   titulo: { fontSize: 20, fontWeight: "bold", marginBottom: 6 },
   descripcion: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
   confirmar: { marginTop: 16 },
+  error: { borderWidth: 1, borderRadius: 10, padding: 12, marginTop: 12 },
+  textoError: { fontSize: 14, lineHeight: 20 },
 });

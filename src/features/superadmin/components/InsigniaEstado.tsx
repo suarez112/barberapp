@@ -2,11 +2,16 @@ import { StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { TonoEstado } from "../formato";
 
-type Props = { texto: string; tono: TonoEstado };
+type Props = {
+  texto: string;
+  tono: TonoEstado;
+  // Dato extra tras el estado, en gris (ej. "Venció hace 5 días")
+  detalle?: string;
+};
 
 // Insignia suave de estado: fondo neutro, punto de color y el texto escrito (el color nunca
 // es lo único que dice el estado). El punto cambia con el tema claro u oscuro.
-export default function InsigniaEstado({ texto, tono }: Props) {
+export default function InsigniaEstado({ texto, tono, detalle }: Props) {
   const { colors } = useAppTheme();
   const color = {
     info: colors.infoTexto,
@@ -20,6 +25,7 @@ export default function InsigniaEstado({ texto, tono }: Props) {
       <View style={[styles.punto, { backgroundColor: color }]} />
       <Text numberOfLines={1} style={[styles.texto, { color: colors.textPrimary }]}>
         {texto}
+        {detalle ? <Text style={{ color: colors.textSecondary, fontWeight: "normal" }}> · {detalle}</Text> : null}
       </Text>
     </View>
   );

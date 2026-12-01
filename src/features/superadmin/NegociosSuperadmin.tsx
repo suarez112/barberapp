@@ -10,7 +10,7 @@ import InsigniaEstado from "./components/InsigniaEstado";
 import Paginacion from "./components/Paginacion";
 import Tabla, { Columna } from "./components/Tabla";
 import DetalleNegocio from "./DetalleNegocio";
-import { ESTADOS_NEGOCIO, FILTROS_ESTADO, formatearFecha, formatearNumero } from "./formato";
+import { diasHastaFin, ESTADOS_NEGOCIO, FILTROS_ESTADO, formatearFecha, formatearNumero, textoVencimiento } from "./formato";
 import { useCargar } from "./useCargar";
 
 const POR_PAGINA = 25;
@@ -32,6 +32,9 @@ export default function NegociosSuperadmin({ idInicial = null, estadoInicial = n
 
 function ListaNegocios({ onAbrir, estadoInicial }: { onAbrir: (id: string) => void; estadoInicial: FiltroEstado | null }) {
   const { colors } = useAppTheme();
+  // Rojo si ya venció, naranja si vence en una semana o menos
+  const colorVencimiento = (d: number | null) =>
+    d === null ? colors.textSecondary : d < 0 ? colors.peligroTexto : d <= 7 ? colors.avisoTexto : colors.textPrimary;
   const [texto, setTexto] = useState("");
   const [buscar, setBuscar] = useState("");
   const [estado, setEstado] = useState<Filtro>(estadoInicial ?? "todos");
@@ -90,13 +93,21 @@ function ListaNegocios({ onAbrir, estadoInicial }: { onAbrir: (id: string) => vo
       ),
     },
     {
-      clave: "dias",
-      titulo: "Días",
-      ancho: 1,
-      numerica: true,
-      render: (n) => (
-        <Text style={[styles.texto, { color: colors.textPrimary }]}>{formatearNumero(n.diasRestantes)}</Text>
-      ),
+      clave: "vence",
+      titulo: "Vencimiento",
+      ancho: 2,
+      minimo: 150,
+      render: (n) => {
+        const d = diasHastaFin(n);
+        return (
+          <View>
+            <Text style={[styles.texto, { color: colorVencimiento(d) }]}>{textoVencimiento(d)}</Text>
+            {n.fechaFin ? (
+              <Text style={[styles.secundario, { color: colors.textSecondary }]}>{formatearFecha(n.fechaFin)}</Text>
+            ) : null}
+          </View>
+        );
+      },
     },
     {
       clave: "cupo",
@@ -159,7 +170,9 @@ function ListaNegocios({ onAbrir, estadoInicial }: { onAbrir: (id: string) => vo
                 columnas={columnas}
                 filas={datos.datos}
                 clave={(n) => n.id}
-                etiquetaFila={(n) => `${n.nombre}, ${ESTADOS_NEGOCIO[n.estado].texto.toLowerCase()}`}
+                etiquetaFila={(n) =>
+                  `${n.nombre}, ${ESTADOS_NEGOCIO[n.estado].texto.toLowerCase()}, ${textoVencimiento(diasHastaFin(n)).toLowerCase()}`
+                }
                 onFila={(n) => onAbrir(n.id)}
                 vacio="No hay negocios con esos filtros."
               />

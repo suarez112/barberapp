@@ -8,17 +8,21 @@ type Props = {
   valor: string | null | undefined;
   // A quién se le escribe (para el nombre accesible)
   nombre: string;
+  // Enlace ya armado por el backend (ej. contacto.whatsappUrl); si viene, se usa tal cual
+  href?: string | null;
 };
 
 // Enlace de contacto del panel (solo web): abre el correo (mailto:) o WhatsApp (wa.me, con +57
 // si el número no trae indicativo) en una pestaña nueva. Área de 44 px de alto.
-export default function EnlaceContacto({ tipo, valor, nombre }: Props) {
+export default function EnlaceContacto({ tipo, valor, nombre, href: hrefListo }: Props) {
   const { colors } = useAppTheme();
   const limpio = valor?.trim() ?? "";
   const numero = tipo === "whatsapp" ? numeroParaWhatsApp(limpio) : null;
-  const href = tipo === "correo" ? (limpio ? `mailto:${limpio}` : null) : numero ? `https://wa.me/${numero}` : null;
+  const href = hrefListo?.trim()
+    ? hrefListo.trim()
+    : tipo === "correo" ? (limpio ? `mailto:${limpio}` : null) : numero ? `https://wa.me/${numero}` : null;
 
-  if (!href) {
+  if (!href || !limpio) {
     return <Text style={[styles.texto, { color: colors.textPrimary }]}>—</Text>;
   }
   return (

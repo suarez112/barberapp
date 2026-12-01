@@ -15,17 +15,19 @@
 
 El token del superadmin (1 hora) vive **solo en memoria** (`SuperadminProvider`): nunca se guarda con SecureStore ni en el almacenamiento del navegador, así que recargar la página pide el login de nuevo. Un 401 cierra la sesión (`cerrarSiVencio` / `avisarError`).
 
-## Ingresos estimados
-
 ## Inicio
 
 Orden: "Requiere atención" (`components/RequiereAtencion`: negocios que vencen en 7 días, PQRS recibidas + en proceso y cargos proporcionales pendientes, con acceso directo a Negocios o PQRS ya filtrados), la franja de cifras (`components/FranjaCifras`: sin cajas internas, color solo en Vencidos y Por vencer cuando no son cero), los ingresos y los gráficos. `InicioSuperadmin` carga resumen, estadísticas e ingresos una sola vez y se los pasa a cada sección.
 
 Gráficos (`graficos/`): sin vista "Ver tabla"; cada uno tiene `role="img"` y un `aria-label` con todos sus valores, y los valores van escritos en el gráfico. Un solo color del tema (`paleta[0]`); otro color solo cuando significa algo (estado del negocio en "Negocios por estado", mejor mes/año con su leyenda). Las marcas del eje salen de `escala.ts` (paso 1, 2, 2,5 o 5 por potencia de 10; conteos en enteros; pesos abreviados). El `<svg>` fija la fuente de los `<Text>` y sus textos usan `fontFamily="inherit"`.
 
-## Ingresos estimados
+## Ingresos
 
-`IngresosSuperadmin` (`GET /api/v1/superadmin/ingresos`): la insignia "ESTIMADO" y la `nota` del backend van una sola vez, en el título de la sección (son la suma de precios de plan en cada activación, no pagos reales). Columnas por mes; "por año" se muestra como cifras mientras haya menos de 3 años. "Por número de profesionales" junta los ceros del final en una barra ("4 a 10 profesionales").
+`IngresosSuperadmin` (`GET /api/v1/superadmin/ingresos`) muestra lo que manda el backend, sin recalcular montos. Con `estimado: false` son pagos reales (pasarela, transferencia y efectivo) y no lleva insignia; si el campo falta o es `true` (backend anterior) conserva la insignia "ESTIMADO". La `nota` del backend va una vez, bajo el título.
+
+- "Cómo se pagó": barras con el monto de Pasarela, Transferencia y Efectivo (`porMetodo`, con cuántos pagos) y Cortesía escrita aparte, solo con la cantidad (no es ingreso).
+- "Sin clasificar (estimado)": bloque aparte con borde punteado e insignia "NO SUMA AL TOTAL" (`sinClasificar`: ingresos antiguos sin método, al precio de lista). Nunca se suma al total real; no aparece si está en cero.
+- Columnas por mes; "por año" se muestra como cifras mientras haya menos de 3 años. "Por número de profesionales" junta los ceros del final en una barra ("4 a 10 profesionales").
 
 ## Tablas y actividad
 
@@ -33,9 +35,17 @@ Gráficos (`graficos/`): sin vista "Ver tabla"; cada uno tiene `role="img"` y un
 
 ## Acciones sobre negocios
 
-Activar plan (período + motivo opcional; antes de confirmar muestra precio y nueva fecha de fin estimados con `vistaPreviaPlan.ts`, la misma regla del backend y los precios públicos de `GET /api/v1/planes`), Extender prueba (1-365 días, atajos +7/+15/+30; solo visible mientras `suscripcion.estadoGuardado` es `trial`), Suspender / Reactivar (motivo obligatorio más un `confirmar` final). El ejemplo del motivo cambia según la acción y al abrir la ventana el foco va al primer campo de texto. El backend registra cada una en el log de auditoría.
+Activar plan (período, "Cómo se pagó" y motivo opcional; antes de confirmar muestra precio y nueva fecha de fin estimados con `vistaPreviaPlan.ts`, la misma regla del backend y los precios públicos de `GET /api/v1/planes`). "Cómo se pagó" (`Desplegable` sin opción elegida) envía `metodoPago`: Transferencia y Efectivo piden "Monto cobrado" (`monto`, trae el precio de lista y se puede cambiar; debe ser mayor que 0) y "Referencia (opcional)" (`referenciaPago`, máximo 100); Cortesía no envía monto, muestra "$0" y "No cuenta como ingreso". El botón sigue apagado hasta elegir el método y un monto válido; la confirmación resume en una línea plan, periodo, negocio, método y monto. Los 400/409 del backend se muestran dentro de la ventana (`ModalAccion` prop `error`), Extender prueba (1-365 días, atajos +7/+15/+30; solo visible mientras `suscripcion.estadoGuardado` es `trial`), Suspender / Reactivar (motivo obligatorio más un `confirmar` final). El ejemplo del motivo cambia según la acción y al abrir la ventana el foco va al primer campo de texto. El backend registra cada una en el log de auditoría.
 
-En el detalle, todo campo vacío se muestra "—" y el correo del administrador abre `mailto:` (`components/EnlaceContacto`, que también arma enlaces `wa.me` cuando haya teléfono: hoy el backend no lo envía).
+En el detalle, todo campo vacío se muestra "—" y el correo del administrador abre `mailto:` (`components/EnlaceContacto`). El WhatsApp del negocio usa `contacto.whatsappUrl` del backend tal cual (pestaña nueva, 44 px de alto); sin él, "—".
+
+## Vencimiento
+
+Lista y detalle de negocios traen `fechaFin` y `diasDesdeFin` (fecha de fin menos hoy). `textoVencimiento` (en `formato.ts`) lo escribe: negativo "Venció hace N días" ("hace 1 día"), 0 "Vence hoy", positivo "Vence en N días"; sin `diasDesdeFin` usa `diasRestantes`. Se usa en la columna "Vencimiento" de Negocios (con la fecha debajo), en la insignia y la ficha del detalle ("Fecha de fin" con `formatearFecha`) y en "Requiere atención".
+
+## Actividad de pagos
+
+`activar_plan` muestra su `detalle.pago` en una línea ("Transferencia · $60.000 · ref. 123456" o "Cortesía"). `resincronizar_pago` se lee "Re-sincronización de pago" con su `detalle.resultado` (ej. "Resultado: Error al consultar la pasarela"); `error_pasarela` tiene etiqueta propia por si llega como acción.
 
 ## Reglas de datos
 

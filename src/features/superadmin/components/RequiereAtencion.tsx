@@ -5,7 +5,7 @@ import Boton from "@/components/ui/Boton";
 import Tocable from "@/components/ui/Tocable";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { EstadisticasPlataforma, IngresosPlataforma } from "../api";
-import { formatearNumero, formatearPesos } from "../formato";
+import { diasHastaFin, formatearNumero, formatearPesos, textoVencimiento } from "../formato";
 
 export type PqrsPendientes = { recibidas: number; enProceso: number };
 
@@ -19,7 +19,8 @@ type Props = {
   onVerPqrs: (estado: "recibida" | "en_proceso") => void;
 };
 
-const dias = (n: number) => (n === 0 ? "Vence hoy" : `${n} ${n === 1 ? "día" : "días"}`);
+// "Vence hoy", "Vence en 3 días" o, si ya pasó, "Venció hace 2 días"
+const dias = (n: { diasRestantes: number; diasDesdeFin?: number | null }) => textoVencimiento(diasHastaFin(n));
 
 // Lo primero del Inicio: lo que pide una acción del superadmin, con su acceso directo
 export default function RequiereAtencion({ vencen, pqrs, cargos, onVerNegocio, onVerPorVencer, onVerPqrs }: Props) {
@@ -70,7 +71,7 @@ export default function RequiereAtencion({ vencen, pqrs, cargos, onVerNegocio, o
                 <Tocable
                   key={n.id}
                   accessibilityRole="button"
-                  accessibilityLabel={`${n.nombre}, ${dias(n.diasRestantes).toLowerCase()}`}
+                  accessibilityLabel={`${n.nombre}, ${dias(n).toLowerCase()}`}
                   accessibilityHint="Abre el detalle del negocio"
                   onPress={() => onVerNegocio(n.id)}
                   style={[styles.negocio, { borderColor: colors.cardBorder }]}
@@ -78,7 +79,7 @@ export default function RequiereAtencion({ vencen, pqrs, cargos, onVerNegocio, o
                   <Text numberOfLines={1} style={[styles.negocioNombre, { color: colors.textPrimary }]}>
                     {n.nombre}
                   </Text>
-                  <Text style={[styles.negocioDias, { color: colors.avisoTexto }]}>{dias(n.diasRestantes)}</Text>
+                  <Text style={[styles.negocioDias, { color: colors.avisoTexto }]}>{dias(n)}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
                 </Tocable>
               ))}

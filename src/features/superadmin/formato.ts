@@ -51,6 +51,21 @@ export const formatearPesosCorto = (n: number) => {
   return `$${n.toLocaleString("es-CO")}`;
 };
 
+const textoDias = (n: number) => `${n} ${n === 1 ? "día" : "días"}`;
+
+// Vencimiento a partir de diasDesdeFin (fecha de fin menos hoy): "Venció hace 5 días", "Vence hoy",
+// "Vence en 3 días". Sin dato, "—".
+export const textoVencimiento = (diasDesdeFin: number | null | undefined) => {
+  if (typeof diasDesdeFin !== "number" || Number.isNaN(diasDesdeFin)) return "—";
+  if (diasDesdeFin < 0) return `Venció hace ${textoDias(Math.abs(diasDesdeFin))}`;
+  if (diasDesdeFin === 0) return "Vence hoy";
+  return `Vence en ${textoDias(diasDesdeFin)}`;
+};
+
+// Días hasta el fin de un negocio: diasDesdeFin si el backend lo envía; si no, diasRestantes (nunca negativo)
+export const diasHastaFin = (n: { diasDesdeFin?: number | null; diasRestantes: number | null }) =>
+  typeof n.diasDesdeFin === "number" ? n.diasDesdeFin : n.diasRestantes;
+
 // Tono de una insignia de estado: el punto de color sale de colors.<tono>Texto (cambia con el tema)
 export type TonoEstado = "info" | "exito" | "peligro" | "aviso" | "apagado";
 
@@ -75,6 +90,14 @@ export const ESTADOS_PQRS: Record<EstadoPqrs, { texto: string; tono: TonoEstado 
   en_proceso: { texto: "En proceso", tono: "aviso" },
   resuelta: { texto: "Resuelta", tono: "exito" },
   cerrada: { texto: "Cerrada", tono: "apagado" },
+};
+
+// Métodos de pago (activación manual del plan y desglose de ingresos)
+export const METODOS_PAGO: Record<string, string> = {
+  pasarela: "Pasarela",
+  transferencia: "Transferencia",
+  efectivo: "Efectivo",
+  cortesia: "Cortesía",
 };
 
 export const FILTROS_PQRS: { id: EstadoPqrs | "todas"; label: string }[] = [
@@ -103,6 +126,22 @@ export const ACCIONES: Record<string, string> = {
   rechazar_pago_manual: "Rechazar pago manual",
   actualizar_formas_pago: "Actualizar formas de pago",
   actualizar_qr_pago: "Actualizar QR de pago",
+  resincronizar_pago: "Re-sincronización de pago",
+  error_pasarela: "Error al consultar la pasarela",
+};
+
+// Resultado de una re-sincronización de pago (detalle.resultado)
+const RESULTADOS_RESINCRONIZAR: Record<string, string> = {
+  activada: "Plan activado",
+  ya_aprobada: "Ya estaba aprobada",
+  pendiente: "Sigue pendiente",
+  rechazada: "Rechazada",
+  anulada: "Anulada",
+  aprobada: "Aprobada",
+  sin_registro: "Sin registro en la pasarela",
+  error_pasarela: "Error al consultar la pasarela",
+  inconsistente: "No coincide con la orden",
+  error: "Error",
 };
 
 // Acciones de los comandos de desarrollador (el backend las guarda como "cmd_<accion>")
@@ -179,6 +218,23 @@ const resumirPago = (d: Record<string, unknown>) => {
   return partes.join(" · ");
 };
 
+// Pago de una activación de plan en una línea: "Transferencia · $60.000 · ref. 123456" o "Cortesía".
+// Las activaciones sin método (antes de los pagos manuales) devuelven "".
+export const resumirPagoActivacion = (pago: unknown) => {
+  if (!pago || typeof pago !== "object") return "";
+  const { metodo, monto, referencia } = pago as { metodo?: unknown; monto?: unknown; referencia?: unknown };
+  if (typeof metodo !== "string" || !metodo) return "";
+  const nombre = METODOS_PAGO[metodo] ?? legible(metodo);
+  if (metodo === "cortesia") return nombre;
+  return [
+    nombre,
+    typeof monto === "number" ? formatearPesos(monto) : "",
+    typeof referencia === "string" && referencia.trim() ? `ref. ${referencia.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
+
 // Resumen corto del campo `detalle` de una acción (ej. "7 días: hasta 10 nov 2026").
 // Una acción sin resumen propio devuelve "" (la tabla muestra "—").
 export const resumirDetalle = (accion: AccionActividad, detalle: Record<string, unknown> | null) => {
@@ -193,13 +249,20 @@ export const resumirDetalle = (accion: AccionActividad, detalle: Record<string, 
     }
     case "activar_plan": {
       const despues = detalle.despues as { planEquipo?: string; plan?: string; fechaFin?: string } | undefined;
+      const pago = resumirPagoActivacion(detalle.pago);
       return [
+        pago,
         despues?.planEquipo ? legible(despues.planEquipo) : "",
         despues?.plan ? `plan ${PERIODOS[despues.plan] ?? despues.plan}` : "",
         despues?.fechaFin ? `hasta ${formatearFecha(despues.fechaFin)}` : "",
       ]
         .filter(Boolean)
         .join(" · ");
+    }
+    case "resincronizar_pago":
+    case "error_pasarela": {
+      const resultado = typeof detalle.resultado === "string" ? detalle.resultado : "";
+      return resultado ? `Resultado: ${RESULTADOS_RESINCRONIZAR[resultado] ?? legible(resultado).toLowerCase()}` : "";
     }
     case "responder_pqrs":
       return typeof detalle.estadoNuevo === "string"

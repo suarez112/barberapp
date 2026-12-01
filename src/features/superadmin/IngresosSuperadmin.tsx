@@ -2,10 +2,10 @@ import { StyleSheet, Text, View } from "react-native";
 import Insignia from "@/components/ui/Insignia";
 import { COLORES } from "@/theme/paleta";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { CifrasIngreso, IngresosPlataforma } from "./api";
+import { CifrasIngreso, IngresosPlataforma, PorMetodo, SinClasificar } from "./api";
 import EstadoCarga from "./components/EstadoCarga";
 import FranjaCifras from "./components/FranjaCifras";
-import { formatearMes, formatearNumero, formatearPesos } from "./formato";
+import { formatearMes, formatearNumero, formatearPesos, METODOS_PAGO } from "./formato";
 import GraficoBarras, { BarraDato } from "./graficos/GraficoBarras";
 import { useColoresGrafico } from "./graficos/colores";
 import GraficoColumnas from "./graficos/GraficoColumnas";
@@ -16,9 +16,10 @@ import { Carga } from "./useCargar";
 // Con menos años que esto, "Ingresos por año" se muestra como cifras y no como gráfica
 const ANIOS_PARA_GRAFICA = 3;
 
-// Ingresos estimados del Inicio: todo sale de GET /superadmin/ingresos.
-// Son la suma del precio en cada activación y cargo proporcional pagado, no pagos reales:
-// por eso la sección lleva UNA vez la etiqueta "Estimado" con su nota.
+// Ingresos del Inicio: todo sale de GET /superadmin/ingresos y no se recalcula aquí.
+// Con estimado = false son pagos reales (pasarela, transferencia, efectivo). Un backend anterior
+// (sin el campo o con true) suma el precio de lista: entonces la sección lleva la etiqueta "Estimado".
+// Lo "sin clasificar" (ingresos antiguos sin método) va en un bloque aparte y nunca se suma al total.
 export default function IngresosSuperadmin({ carga }: { carga: Carga<IngresosPlataforma> }) {
   const { datos, cargando, error, recargar } = carga;
   return (
@@ -116,7 +117,7 @@ function Graficos({ i }: { i: IngresosPlataforma }) {
           <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
             Ingresos
           </Text>
-          {i.estimado ? <Insignia texto="ESTIMADO" color={COLORES.neutro} suave /> : null}
+          {i.estimado !== false ? <Insignia texto="ESTIMADO" color={COLORES.neutro} suave /> : null}
         </View>
         <Text style={[styles.nota, { color: colors.textSecondary }]}>
           {i.nota} Moneda: {i.moneda}.
@@ -138,6 +139,12 @@ function Graficos({ i }: { i: IngresosPlataforma }) {
           ]}
         />
       </View>
+
+      {i.porMetodo ? <ComoSePago m={i.porMetodo} /> : null}
+
+      {i.sinClasificar && (i.sinClasificar.total > 0 || i.sinClasificar.activaciones > 0 || i.sinClasificar.cargos > 0) ? (
+        <SinClasificarBloque s={i.sinClasificar} />
+      ) : null}
 
       <TarjetaGrafico
         ancha
@@ -261,7 +268,70 @@ function Graficos({ i }: { i: IngresosPlataforma }) {
   );
 }
 
+const cantidad = (n: number, uno: string, varios: string) => `${formatearNumero(n)} ${n === 1 ? uno : varios}`;
+
+// "Cómo se pagó": lo cobrado por cada método, tal como lo manda el backend. La cortesía no es
+// ingreso: va escrita aparte, solo con cuántas hubo.
+function ComoSePago({ m }: { m: PorMetodo }) {
+  const { colors } = useAppTheme();
+  const barras: BarraDato[] = (["pasarela", "transferencia", "efectivo"] as const).map((clave) => ({
+    etiqueta: METODOS_PAGO[clave],
+    valor: m[clave].monto,
+    detalle: cantidad(m[clave].cantidad, "pago", "pagos"),
+  }));
+  return (
+    <TarjetaGrafico ancha titulo="Cómo se pagó" subtitulo="Lo cobrado en todo el historial por método de pago">
+      <GraficoBarras
+        datos={barras}
+        formatoValor={formatearPesos}
+        descripcion="Ingreso cobrado por método de pago"
+        vacio="Aún no hay pagos cobrados."
+        anchoEtiqueta={110}
+      />
+      <View
+        accessible
+        accessibilityLabel={`Cortesía: ${cantidad(m.cortesia.cantidad, "activación", "activaciones")}, sin monto. No cuenta como ingreso.`}
+        style={[styles.cortesia, { borderColor: colors.cardBorder }]}
+      >
+        <Text style={[styles.cortesiaNombre, { color: colors.textPrimary }]}>{METODOS_PAGO.cortesia}</Text>
+        <Text style={[styles.cortesiaDetalle, { color: colors.textSecondary }]}>
+          {cantidad(m.cortesia.cantidad, "activación", "activaciones")} · no cuenta como ingreso
+        </Text>
+      </View>
+    </TarjetaGrafico>
+  );
+}
+
+// Ingresos antiguos sin método de pago: valen el precio de lista y no se sabe si se cobraron.
+// Bloque aparte, con borde punteado y su propia etiqueta: nunca se suma al total real.
+function SinClasificarBloque({ s }: { s: SinClasificar }) {
+  const { colors } = useAppTheme();
+  const detalle = `${cantidad(s.activaciones, "activación", "activaciones")} · ${cantidad(s.cargos, "cargo", "cargos")}`;
+  return (
+    <View
+      style={[styles.sinClasificar, { borderColor: colors.cardBorder, backgroundColor: colors.cardBg }]}
+    >
+      <View style={styles.cabeceraFila}>
+        <Text accessibilityRole="header" style={[styles.sinClasificarTitulo, { color: colors.textPrimary }]}>
+          Sin clasificar (estimado)
+        </Text>
+        <Insignia texto="NO SUMA AL TOTAL" color={COLORES.neutro} suave />
+      </View>
+      <View accessible accessibilityLabel={`Sin clasificar: ${formatearPesos(s.total)}, ${detalle}. No suma al total real.`}>
+        <Text style={[styles.mejorValor, { color: colors.textPrimary }]}>{formatearPesos(s.total)}</Text>
+        <Text style={[styles.mejorDetalle, { color: colors.textSecondary }]}>{detalle}</Text>
+      </View>
+      {s.nota ? <Text style={[styles.nota, { color: colors.textSecondary }]}>{s.nota}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  cortesia: { borderTopWidth: 1, marginTop: 12, paddingTop: 12, flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 12, rowGap: 2 },
+  cortesiaNombre: { fontSize: 14, fontWeight: "600" },
+  cortesiaDetalle: { fontSize: 13 },
+  sinClasificar: { flexBasis: "100%", borderWidth: 1, borderStyle: "dashed", borderRadius: 12, padding: 20, gap: 6 },
+  sinClasificarTitulo: { fontSize: 16, fontWeight: "bold" },
   rejilla: { flexDirection: "row", flexWrap: "wrap", gap: 16, marginTop: 16 },
   cabecera: { flexBasis: "100%", marginTop: 8 },
   cabeceraFila: { flexDirection: "row", alignItems: "center", gap: 12 },

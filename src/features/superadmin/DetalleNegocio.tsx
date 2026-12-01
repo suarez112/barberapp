@@ -11,12 +11,14 @@ import InsigniaEstado from "./components/InsigniaEstado";
 import EnlaceContacto from "./components/EnlaceContacto";
 import Ficha from "./components/Ficha";
 import {
+  diasHastaFin,
   ESTADOS_NEGOCIO,
   formatearFecha,
   formatearNumero,
   formatearPesos,
   nombreAccion,
   resumirDetalle,
+  textoVencimiento,
 } from "./formato";
 import { useCargar } from "./useCargar";
 
@@ -37,6 +39,8 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
   const { colors } = useAppTheme();
   const { datos: n, cargando, error, recargar } = useCargar((token, signal) => obtenerNegocio(token, id, signal), id);
   const [accion, setAccion] = useState<TipoAccion | null>(null);
+  // "Venció hace 5 días", "Vence hoy" o "Vence en 3 días"
+  const vencimiento = n ? textoVencimiento(diasHastaFin(n)) : "—";
 
   const volver = (
     <Tocable
@@ -64,7 +68,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                 </Text>
                 <Text style={[styles.codigo, { color: colors.textSecondary }]}>Código: {n.codigoAcceso}</Text>
               </View>
-              <InsigniaEstado {...ESTADOS_NEGOCIO[n.estado]} />
+              <InsigniaEstado {...ESTADOS_NEGOCIO[n.estado]} detalle={vencimiento === "—" ? undefined : vencimiento} />
             </View>
 
             <View style={styles.acciones}>
@@ -122,6 +126,16 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                       nombre={n.administradora?.nombre?.trim() || n.nombre}
                     />,
                   ],
+                  [
+                    "WhatsApp",
+                    <EnlaceContacto
+                      key="whatsapp"
+                      tipo="whatsapp"
+                      valor={n.contacto?.whatsappUrl ? n.contacto.whatsapp || "Abrir WhatsApp" : null}
+                      href={n.contacto?.whatsappUrl}
+                      nombre={n.nombre}
+                    />,
+                  ],
                 ]}
               />
               <Ficha
@@ -132,10 +146,10 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                   ["Profesionales cobrados", formatearNumero(n.cupoUsado)],
                   ["Periodo", texto(n.plan)],
                   ["Último pago", formatearFecha(n.suscripcion.fechaPago)],
-                  ["Vence", formatearFecha(n.suscripcion.fechaFin)],
+                  ["Fecha de fin", formatearFecha(n.fechaFin ?? n.suscripcion.fechaFin)],
+                  ["Vencimiento", vencimiento],
                   ["Fin de la prueba", formatearFecha(n.suscripcion.finDePrueba)],
                   ["Días de prueba sumados", formatearNumero(n.suscripcion.diasPruebaSumados)],
-                  ["Días restantes", formatearNumero(n.diasRestantes)],
                 ]}
               />
               {n.suspension ? (

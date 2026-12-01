@@ -36,6 +36,8 @@ export type NegocioPorVencer = {
   estado: EstadoNegocio;
   diasRestantes: number;
   fechaFin: string | null;
+  // Igual que en la lista de negocios (si el backend lo envía): negativo = ya venció
+  diasDesdeFin?: number | null;
 };
 
 // Cifras agregadas para los gráficos del Inicio (nunca datos de clientes)
@@ -56,6 +58,15 @@ export type EstadisticasPlataforma = {
   };
 };
 
+// Lo cobrado por cada método de pago. La cortesía no es ingreso: solo trae cuántas hubo.
+export type MontoMetodo = { monto: number; cantidad: number };
+export type PorMetodo = {
+  pasarela: MontoMetodo;
+  transferencia: MontoMetodo;
+  efectivo: MontoMetodo;
+  cortesia: { cantidad: number };
+};
+
 // Cifras de un mes o un año: bruto, comisión estimada de la pasarela y neto (bruto - comisión)
 export type CifrasIngreso = {
   bruto: number;
@@ -64,12 +75,24 @@ export type CifrasIngreso = {
   total: number;
   activaciones: number;
   cargosPagados: number;
+  // Desglose por método (backend con pagos reales; un backend anterior no lo envía)
+  porMetodo?: PorMetodo;
 };
 
-// GET /superadmin/ingresos: suma del precio en cada activación de plan y cada cargo proporcional pagado.
-// NO son pagos reales (todavía no hay pasarela).
+// Ingresos antiguos sin método de pago registrado: valen el precio de lista y NO suman al total real
+export type SinClasificar = {
+  total: number;
+  activaciones: number;
+  cargos: number;
+  porMes: { mes: string; total: number; activaciones: number; cargos: number }[];
+  nota: string;
+};
+
+// GET /superadmin/ingresos. Con estimado = false son pagos reales (pasarela, transferencia y efectivo);
+// sin el campo o en true son la suma del precio de lista de cada activación (backend anterior).
 export type IngresosPlataforma = CifrasIngreso & {
-  estimado: boolean;
+  estimado?: boolean;
+  sinClasificar?: SinClasificar;
   moneda: string;
   porMes: (CifrasIngreso & { mes: string })[]; // últimos 12, el actual al final
   porAnio: (CifrasIngreso & { anio: number })[];
@@ -105,6 +128,10 @@ export type NegocioResumen = {
   plan: Periodo | null;
   estado: EstadoNegocio;
   diasRestantes: number | null;
+  // Fin real de la prueba o del plan ("2026-11-25"), también si ya venció; null sin fecha
+  fechaFin?: string | null;
+  // fechaFin menos hoy: negativo = vencido hace N días, 0 = vence hoy, positivo = faltan N días
+  diasDesdeFin?: number | null;
   cupoUsado: number;
   // Precio mensual de hoy según los profesionales cobrados (lo calcula el backend)
   precioMensual?: number;
@@ -128,6 +155,8 @@ export type ActividadItem = {
 
 export type NegocioDetalle = NegocioResumen & {
   categoria: string | null;
+  // WhatsApp de contacto del negocio; whatsappUrl es el enlace wa.me listo (null sin número)
+  contacto?: { whatsapp: string | null; whatsappUrl: string | null } | null;
   direccion: string | null;
   administradora: { nombre: string; correo: string | null };
   suscripcion: {
@@ -220,10 +249,13 @@ const accion = (token: string, id: string, ruta: string, body: object) =>
     token,
   });
 
+export type MetodoPagoManual = "transferencia" | "efectivo" | "cortesia";
+
+// Con metodoPago es un pago manual: transferencia y efectivo llevan el monto (> 0); la cortesía no lo lleva
 export const activarPlan = (
   token: string,
   id: string,
-  datos: { periodo: Periodo; motivo?: string },
+  datos: { periodo: Periodo; motivo?: string; metodoPago?: MetodoPagoManual; monto?: number; referenciaPago?: string },
 ) => accion(token, id, "plan", datos);
 
 export const extenderPrueba = (token: string, id: string, datos: { dias: number; motivo?: string }) =>
