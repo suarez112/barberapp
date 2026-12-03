@@ -19,8 +19,8 @@ import CampoTexto from "./CampoTexto";
 import Tocable from "./Tocable";
 import { COLORES } from "@/theme/paleta";
 import { useRegistroError } from "@/hooks/useFocoError";
+import { esEscritorio } from "../layout/anchosPanel";
 import {
-  ANCHO_LISTA_ANCLADA,
   MARGEN_SELECCION,
   RADIO_CONTENEDOR,
   RADIO_HOJA,
@@ -81,7 +81,7 @@ const simplificar = (texto: string) =>
   texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 // Campo que abre una lista para elegir una opción.
-// - Computador (web desde ANCHO_LISTA_ANCLADA): la lista se abre pegada debajo del campo (o
+// - Computador (web desde ANCHO_PANEL_ANCHO, ver esEscritorio): la lista se abre pegada debajo del campo (o
 //   encima si no cabe), con su mismo ancho y sin oscurecer la página.
 // - Celular: hoja desde abajo, como VentanaFormulario.
 // Se cierra con Escape, tocando fuera o eligiendo; en la web las flechas recorren las opciones.
@@ -103,7 +103,7 @@ export default function Desplegable<T extends string | number>({
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const { width, height } = useWindowDimensions();
-  const anclada = Platform.OS === "web" && width >= ANCHO_LISTA_ANCLADA;
+  const anclada = esEscritorio(width);
   const [ancla, setAncla] = useState<Ancla | null>(null);
   // Hoja con buscador: alto con todas las opciones al abrir. Se conserva al filtrar para que la
   // lista no salte bajo el dedo mientras se escribe.
