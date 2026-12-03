@@ -7,7 +7,7 @@ import Tocable from "@/components/ui/Tocable";
 import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
 import { COLORES } from "@/theme/paleta";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { useEscapeCierra } from "../useEscapeCierra";
+import { useEscapeCierra } from "@/hooks/useEscapeCierra";
 
 export type OpcionSeccion<Id extends string> = {
   id: Id;

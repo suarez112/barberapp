@@ -18,6 +18,7 @@ import { useAppTheme } from "../../theme/ThemeProvider";
 import CampoTexto from "./CampoTexto";
 import Tocable from "./Tocable";
 import { COLORES } from "@/theme/paleta";
+import { useEscapeCierra } from "@/hooks/useEscapeCierra";
 import { useRegistroError } from "@/hooks/useFocoError";
 import { esEscritorio } from "../layout/anchosPanel";
 import {
@@ -145,6 +146,9 @@ export default function Desplegable<T extends string | number>({
     setBusqueda("");
     setAltoHoja(null);
   };
+
+  // Web: Escape cierra solo la lista (no la ventana de abajo, si está dentro de un formulario)
+  useEscapeCierra(abierto, cerrar, refLista);
 
   // Si cambia el tamaño de la ventana con la lista abierta, la vuelve a pegar al campo
   useEffect(() => {

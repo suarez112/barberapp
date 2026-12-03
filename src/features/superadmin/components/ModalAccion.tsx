@@ -7,7 +7,7 @@ import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
 import { useCelular } from "../useCelular";
-import { hayOtraVentana, useEscapeCierra } from "../useEscapeCierra";
+import { hayOtraVentana, useEscapeCierra } from "@/hooks/useEscapeCierra";
 
 type Props = {
   titulo: string;

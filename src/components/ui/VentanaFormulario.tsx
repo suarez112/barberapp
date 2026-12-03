@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { useEscapeCierra } from "@/hooks/useEscapeCierra";
 import { useFocoAlAbrir } from "@/hooks/useFocoAlAbrir";
 import { useTecladoWeb } from "@/hooks/useTecladoWeb";
 import { COLORES } from "@/theme/paleta";
@@ -57,6 +58,9 @@ export default function VentanaFormulario({
   // Al abrir, el foco va al primer campo del formulario (o al título si no hay campos)
   const refContenido = useRef<ComponentRef<typeof View>>(null);
   const refTitulo = useFocoAlAbrir(visible, refContenido);
+  // Web: Escape la cierra al primer intento, aunque el foco esté en un campo, y solo si no hay otra
+  // ventana encima (la lista de un Desplegable, un aviso)
+  useEscapeCierra(visible && !ocupado, onCerrar, refContenido);
 
   return (
     <Modal
