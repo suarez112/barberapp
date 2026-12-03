@@ -17,8 +17,11 @@ export type RespuestaPlanes = {
   moneda: string;
   precioPrimerProfesional: number;
   precioProfesionalAdicional: number;
+  // Profesionales que atienden que puede tener un negocio (sale de la tarifa vigente)
   maximoProfesionales: number;
   maximoAdminsSinAtender: number;
+  // Lo mínimo que se cobra al sumar un profesional a mitad de periodo
+  cargoMinimo: number;
   // 0.1 = 10 % menos pagando por año
   descuentoAnual: number;
   niveles: NivelPlan[];
@@ -35,6 +38,18 @@ export type FuncionPlan = {
   incluida: boolean;
   // Nivel más pequeño que la incluye
   planRequerido?: { id: IdPlanEquipo; nombre: string };
+};
+
+// Qué pasa si se suma un profesional que atiende (lo calcula el backend con la misma regla con la que cobra)
+export type ProximoProfesional = {
+  // Cargo de hoy; null si ahora no se cobra nada (prueba, vencido o cabe en lo ya pagado)
+  cargoHoy: number | null;
+  // Lo que pagará por periodo desde la renovación, con el profesional nuevo
+  nuevoValorPeriodo: number;
+  periodo: "mensual" | "anual";
+  diasRestantes: number | null;
+  diasPeriodo: number | null;
+  cargoMinimo: number;
 };
 
 export type RespuestaFunciones = {
@@ -55,6 +70,8 @@ export type RespuestaFunciones = {
     siguienteProfesionalMensual: number | null;
     siguienteProfesionalAnual: number | null;
   };
+  // null si el negocio ya está en el máximo de profesionales
+  proximoProfesional?: ProximoProfesional | null;
   funciones: FuncionPlan[];
 };
 

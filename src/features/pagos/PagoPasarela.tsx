@@ -21,7 +21,7 @@ import {
   PlanSuscripcion,
   Suscripcion,
 } from "../cuenta/api";
-import { nivelPara, precioPara } from "../planes/cobro";
+import { maximoProfesionales, nivelPara, precioPara } from "../planes/cobro";
 import { usePlanes } from "../planes/usePlanes";
 import { useSesionLista } from "../sesion/RestaurarSesionProvider";
 import { usePersonal } from "../sesion/usePersonal";
@@ -132,7 +132,8 @@ export default function PagoPasarela({ modoPrueba }: { modoPrueba: boolean }) {
   if (Platform.OS !== "web") return <Redirect href="/" />;
 
   const minimo = Math.max(1, suscripcion?.profesionalesCobrados ?? 1);
-  const maximo = planes?.maximoProfesionales ?? 10;
+  // Sin /planes no hay precio y no se puede pagar; el respaldo solo evita una lista inventada
+  const maximo = maximoProfesionales(planes, suscripcion) ?? minimo;
   const cantidad = Math.min(Math.max(profesionales ?? minimo, minimo), maximo);
   const precio = planes ? precioPara(planes, cantidad)[periodo] : null;
 

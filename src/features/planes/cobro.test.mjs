@@ -1,0 +1,47 @@
+// Pruebas del aviso de cargo al sumar un profesional (npm test)
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { maximoProfesionales, SIN_MONTO, textoCargoNuevo } from "./cobro.ts";
+
+const proximo = {
+  cargoHoy: 12500,
+  nuevoValorPeriodo: 65000,
+  periodo: "mensual",
+  diasRestantes: 20,
+  diasPeriodo: 30,
+  cargoMinimo: 10000,
+};
+
+test("proximoProfesional null o sin respuesta: texto sin monto", () => {
+  for (const p of [null, undefined]) {
+    const texto = textoCargoNuevo(p);
+    assert.equal(texto, SIN_MONTO);
+    assert.doesNotMatch(texto, /\$|\d/);
+  }
+});
+
+test("con cargo hoy: monto, días, mínimo y nuevo valor que manda el backend", () => {
+  assert.equal(
+    textoCargoNuevo(proximo),
+    "Se te cobrará $12.500 ahora (valor proporcional a los 20 días que faltan de tu periodo; el mínimo es $10.000).\n" +
+      "Desde tu próxima renovación pagarás $65.000 al mes.",
+  );
+});
+
+test("sin cargo hoy y periodo anual", () => {
+  assert.equal(
+    textoCargoNuevo({ ...proximo, cargoHoy: null, periodo: "anual", nuevoValorPeriodo: 702000 }),
+    "Ahora no se te cobra nada por este profesional.\nDesde tu próxima renovación pagarás $702.000 al año.",
+  );
+});
+
+test("días restantes desconocidos o uno solo", () => {
+  assert.match(textoCargoNuevo({ ...proximo, diasRestantes: null }), /proporcional a los días que faltan de/);
+  assert.match(textoCargoNuevo({ ...proximo, diasRestantes: 1 }), /proporcional al día que falta de/);
+});
+
+test("máximo de profesionales: /planes; si falla, la suscripción; si no, null", () => {
+  assert.equal(maximoProfesionales({ maximoProfesionales: 12 }, { profesionalesCobrados: 3, cupoDisponible: 1 }), 12);
+  assert.equal(maximoProfesionales(null, { profesionalesCobrados: 3, cupoDisponible: 7 }), 10);
+  assert.equal(maximoProfesionales(null, null), null);
+});

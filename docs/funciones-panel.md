@@ -8,6 +8,8 @@ Registrar y editar un integrante se hace en `components/ui/VentanaFormulario` (v
 
 `GET /api/v1/planes` (Básico 3, Equipo 5, Pro 10 personas; precios del backend). `ListaPlanes` tiene selector Mensual/Anual, marca el plan actual y desactiva planes menores al equipo activo; elegir uno en la web lleva a `/pagar` (pago con Wompi); en Android e iOS no hay precios ni pagos. `PlanesModal` lo abre a pantalla completa desde Mi suscripción ("ACTIVAR PLAN AHORA" en la prueba, "CAMBIAR DE PLAN" en otro caso) y desde Equipo. "Mi suscripción" muestra "Plan: Básico · hasta 3 personas" y "Cupo usado: 2 de 3 personas".
 
+Ninguna cifra de cobro se escribe en la app. El máximo de profesionales sale de `/planes` (`maximoProfesionales` en `planes/cobro.ts`; si falla, de la suscripción). El aviso al sumar un profesional que atiende (Equipo) usa `proximoProfesional` de `GET /api/v1/funciones` (`textoCargoNuevo`); si es `null` o la consulta falló, muestra el texto sin monto (`SIN_MONTO`). Pruebas: `npm test` (`cobro.test.mjs`).
+
 ## Cartera (`features/cartera/CarteraPanel.tsx`)
 
 - Admins: `TableroCartera` (`GET /api/v1/cartera/resumen?periodo=hoy|semana|mes|rango`, `useResumenCartera`). Filtro Hoy/Semana/Mes/Rango (dos `SelectorDias`, máx. 366 días, limitado a fecha de registro..hoy). El primer filtro se llama "Día" (valor `hoy`).

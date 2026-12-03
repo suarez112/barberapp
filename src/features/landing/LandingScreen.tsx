@@ -25,6 +25,7 @@ import {
   useFoco,
 } from "./componentes";
 import { DibujoCrecimiento, DibujoEquipo, DibujoFinanzas, DibujoReservas, PanelEjemplo } from "./Ilustraciones";
+import { usePlanes } from "@/features/planes/usePlanes";
 import SeccionPlanes from "./SeccionPlanes";
 
 // Página principal de Agendality. Solo existe en la web (la importa app/index.tsx únicamente allí).
@@ -47,6 +48,11 @@ const MENU: { id: IdSeccion; etiqueta: string }[] = [
   { id: "preguntas", etiqueta: "Preguntas" },
 ];
 
+// Marca que se cambia al mostrar por "de 1 a <máximo> profesionales" (el máximo sale de /planes)
+const RANGO = "{rango}";
+const conRango = (texto: string, maximo: number | null) =>
+  texto.replace(RANGO, maximo ? `de 1 a ${maximo} profesionales` : "con más profesionales");
+
 const VALORES: { icono: NombreIcono; titulo: string; texto: string }[] = [
   {
     icono: "calendario",
@@ -56,7 +62,7 @@ const VALORES: { icono: NombreIcono; titulo: string; texto: string }[] = [
   {
     icono: "tendencia",
     titulo: "Proyecta tu crecimiento",
-    texto: "Descubre qué servicios te dejan más ganancia y crece de 1 a 10 profesionales sin cambiar de sistema.",
+    texto: `Descubre qué servicios te dejan más ganancia y crece ${RANGO} sin cambiar de sistema.`,
   },
   {
     icono: "equipo",
@@ -117,7 +123,7 @@ const FUNCIONES: {
     puntos: [
       "Descubre qué servicios te dejan más ganancia",
       "Reportes avanzados para planear tu negocio",
-      "Crece de 1 a 10 profesionales con el mismo sistema",
+      `Crece ${RANGO} con el mismo sistema`,
     ],
     dibujo: DibujoCrecimiento,
   },
@@ -184,6 +190,8 @@ export default function LandingScreen() {
   const reducirMovimiento = useReducedMotion();
   const scroll = useRef<ScrollViewInstance>(null);
   const logoFoco = useFoco();
+  const cargaPlanes = usePlanes();
+  const maximo = cargaPlanes.planes?.maximoProfesionales ?? null;
 
   // Solo web: cada sección lleva su id en el HTML. La cabecera está fuera del scroll, así que no hace falta compensarla.
   const irA = (id: IdSeccion) =>
@@ -359,7 +367,7 @@ export default function LandingScreen() {
                   >
                     {v.titulo}
                   </T>
-                  <T style={{ fontSize: ancha ? 16 : 15, lineHeight: 24, color: ancha ? C.texto : C.textoSuave, maxWidth: ancha ? 460 : undefined }}>{v.texto}</T>
+                  <T style={{ fontSize: ancha ? 16 : 15, lineHeight: 24, color: ancha ? C.texto : C.textoSuave, maxWidth: ancha ? 460 : undefined }}>{conRango(v.texto, maximo)}</T>
                 </Tarjeta>
               );
             })}
@@ -388,7 +396,7 @@ export default function LandingScreen() {
                     <View style={{ marginTop: 2 }}>
                       <Icono nombre="check" color={C.verde} tamano={20} />
                     </View>
-                    <T style={{ fontSize: 15, lineHeight: 22, flex: 1 }}>{p}</T>
+                    <T style={{ fontSize: 15, lineHeight: 22, flex: 1 }}>{conRango(p, maximo)}</T>
                   </View>
                 ))}
               </View>
@@ -513,7 +521,7 @@ export default function LandingScreen() {
         </Seccion>
 
         {/* PLANES */}
-        <SeccionPlanes hrefRegistro="/registro" />
+        <SeccionPlanes hrefRegistro="/registro" carga={cargaPlanes} />
 
         {/* PREGUNTAS FRECUENTES */}
         <Seccion gris id="preguntas">

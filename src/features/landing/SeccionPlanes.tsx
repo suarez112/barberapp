@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { IdPlanEquipo } from "@/features/cuenta/api";
 import { nivelPara, precioPara } from "@/features/planes/cobro";
-import { usePlanes } from "@/features/planes/usePlanes";
+import type { usePlanes } from "@/features/planes/usePlanes";
 import {
   BotonLanding,
   CajaIcono,
@@ -34,10 +34,16 @@ const NIVELES: { id: IdPlanEquipo; icono: NombreIcono; texto: string }[] = [
   },
 ];
 
-export default function SeccionPlanes({ hrefRegistro }: { hrefRegistro: "/registro" }) {
+type Props = {
+  hrefRegistro: "/registro";
+  // La consulta a /planes la hace la Landing (también usa el máximo de profesionales en sus textos)
+  carga: ReturnType<typeof usePlanes>;
+};
+
+export default function SeccionPlanes({ hrefRegistro, carga }: Props) {
   const { tablet, movil } = useAnchos();
   const C = useColoresLanding();
-  const { planes, error, reintentar } = usePlanes();
+  const { planes, error, reintentar } = carga;
   const [profesionales, setProfesionales] = useState(3);
 
   return (

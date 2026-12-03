@@ -33,7 +33,7 @@ import { Suscripcion } from "../cuenta/api";
 import { useNegocio } from "../negocio/NegocioProvider";
 import {
   AVISO_SIN_REEMBOLSO,
-  calcularCargoNuevo,
+  maximoProfesionales,
   textoCargoNuevo,
 } from "../planes/cobro";
 import FuncionBloqueada from "../planes/FuncionBloqueada";
@@ -117,7 +117,7 @@ export default function EquipoAdmin({
   const { barberos, setBarberos } = useNegocio();
   const { actualizarBarberoLogueado } = useSesion();
   const avisarError = useAvisarError();
-  const { incluida, planes } = useFunciones();
+  const { incluida, planes, datos: datosFunciones } = useFunciones();
   // Roles y comisiones son del plan Equipo en adelante; sin ellas esos campos no se envían
   const puedeRoles = incluida("roles");
   const puedeComisiones = incluida("comisiones");
@@ -240,16 +240,8 @@ export default function EquipoAdmin({
     if (!PAGOS_EN_APP) {
       // En el celular no se habla de cobros
     } else if (sumaCobro) {
-      const cobro =
-        planes && suscripcion
-          ? textoCargoNuevo(
-              calcularCargoNuevo(
-                planes,
-                suscripcion,
-                suscripcion.profesionalesCobrados,
-              ),
-            )
-          : "Esto suma un profesional a tu cobro.";
+      // El backend calcula el cargo (/funciones); sin ese dato no se muestra ningún monto
+      const cobro = textoCargoNuevo(datosFunciones?.proximoProfesional);
       const ok = await confirmar({
         titulo: "Sumar un profesional a tu cobro",
         mensaje: `${campos.nombre.trim()} atenderá clientes y cuenta como un profesional más.
@@ -350,16 +342,8 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`.trim(),
       });
       if (!ok) return;
     } else if (cambiaAtiende && PAGOS_EN_APP) {
-      const cobro =
-        planes && suscripcion
-          ? textoCargoNuevo(
-              calcularCargoNuevo(
-                planes,
-                suscripcion,
-                suscripcion.profesionalesCobrados,
-              ),
-            )
-          : "Esto suma un profesional a tu cobro.";
+      // El backend calcula el cargo (/funciones); sin ese dato no se muestra ningún monto
+      const cobro = textoCargoNuevo(datosFunciones?.proximoProfesional);
       const ok = await confirmar({
         titulo: "Sumar un profesional a tu cobro",
         mensaje: `Atender clientes tú también cuenta como un profesional más.
@@ -505,7 +489,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
               "Tu equipo: "
             )}
             {suscripcion.profesionalesCobrados} de{" "}
-            {planes?.maximoProfesionales ?? 10} profesionales que atienden
+            {maximoProfesionales(planes, suscripcion)} profesionales que atienden
             clientes · nivel {suscripcion.planEquipo.nombre}.
           </Text>
           <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
