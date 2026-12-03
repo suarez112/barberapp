@@ -14,11 +14,14 @@ type Props = {
   titulo?: string;
   // Qué se pierde sin ella, en una frase
   detalle?: string;
+  // Dentro de un formulario: solo una línea de texto, sin tarjeta, candado ni botón, para no
+  // estorbar los campos (por defecto, tarjeta)
+  enLinea?: boolean;
 };
 
 // Una función que el plan no incluye: no se oculta, se muestra con candado y
 // "Disponible en plan X", con un botón a los planes.
-export default function FuncionBloqueada({ funcion, nombre, titulo: tituloFijo, detalle }: Props) {
+export default function FuncionBloqueada({ funcion, nombre, titulo: tituloFijo, detalle, enLinea = false }: Props) {
   const { colors } = useAppTheme();
   const { funcion: buscar, planes, abrirPlanes } = useFunciones();
   const info = buscar(funcion);
@@ -30,6 +33,14 @@ export default function FuncionBloqueada({ funcion, nombre, titulo: tituloFijo, 
       ? `Disponible desde ${desde} profesionales (nivel ${plan.nombre})`
       : `Disponible desde el nivel ${plan.nombre}`
     : "No está incluida en tu nivel";
+
+  if (enLinea) {
+    return (
+      <Text style={[styles.enLinea, { color: colors.textSecondary }]}>
+        {titulo}: {disponible.charAt(0).toLowerCase() + disponible.slice(1)}.{detalle ? ` ${detalle}` : ""}
+      </Text>
+    );
+  }
 
   return (
     <View
@@ -66,4 +77,5 @@ const styles = StyleSheet.create({
   disponible: { fontSize: 12, fontWeight: "600", marginTop: 2 },
   detalle: { fontSize: 12, marginTop: 8 },
   boton: { marginTop: 10 },
+  enLinea: { fontSize: 12, lineHeight: 16, marginTop: 2, marginBottom: 12 },
 });

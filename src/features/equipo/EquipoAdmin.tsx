@@ -691,6 +691,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                   funcion="roles"
                   nombre="Roles de administrador y empleado"
                   detalle="Mientras tanto, todos los integrantes son empleados."
+                  enLinea
                 />
               )}
               <View
@@ -761,6 +762,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                   funcion="comisiones"
                   nombre="Comisiones y pago a profesionales"
                   detalle="Mientras tanto, la comisión de cada integrante queda en el valor inicial (50 %)."
+                  enLinea
                 />
               )}
             </>
