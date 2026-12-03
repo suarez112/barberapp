@@ -19,6 +19,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -35,6 +36,10 @@ import {
   NuevoBloqueo,
   obtenerCalendarioBloqueos,
 } from "./api";
+
+// Casillas de al menos 44 x 44 px (mínimo táctil), separadas MARGEN_CASILLA por lado
+const LADO_CASILLA = 44;
+const MARGEN_CASILLA = 1.5;
 
 const NOMBRES_DIA = ["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SÁB"];
 const DIAS_LARGOS = [
@@ -174,6 +179,8 @@ export default function BloqueoSemanal({
   const avisarError = useAvisarError();
   const [modo, setModo] = useState<Modo>("fecha");
   const [semanas, setSemanas] = useState(0); // 0 = esta semana
+  // Alto de la fila de días, para alinear la columna de horas con las filas de casillas
+  const [altoCabecera, setAltoCabecera] = useState(0);
   const [bloqueos, setBloqueos] = useState<Bloqueo[] | null>(null);
   // Citas de la semana mostrada, con su inicio y fin reales, y el intervalo del negocio
   const [citasSemana, setCitasSemana] = useState<CitaCalendario[]>([]);
@@ -242,7 +249,7 @@ export default function BloqueoSemanal({
   // Las filas siguen el intervalo del negocio, alineado al reloj (con 30: 10:00, 10:30…).
   // Empieza en la apertura y cada casilla llega hasta la siguiente fila o el cierre.
   const filas: { ini: number; fin: number }[] = [];
-  for (let t = inicioNegocio; t < finNegocio; ) {
+  for (let t = inicioNegocio; t < finNegocio;) {
     const siguiente = Math.min((Math.floor(t / paso) + 1) * paso, finNegocio);
     filas.push({ ini: t, fin: siguiente });
     t = siguiente;
@@ -579,158 +586,183 @@ export default function BloqueoSemanal({
             </TouchableOpacity>
           </View>
 
-          <View style={s.fila}>
-            <View style={s.colHora} />
-            {dias.map((d) => {
-              const estilo = estadoDia(d);
-              const cerrado = !abreEseDia(d.diaSemana);
-              // En "Solo ese día" un día pasado no se puede tocar (en "Cada semana" vale el día de la semana)
-              const pasado = modo === "fecha" && d.fecha < hoy;
-              const deshabilitado = !esAdmin || pasado || (cerrado && !estilo);
-              return (
-                <TouchableOpacity
-                  key={d.fecha}
-                  // Un bloqueo que ya existía en un día cerrado se puede liberar
-                  disabled={deshabilitado}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: deshabilitado }}
-                  accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}${cerrado ? ", cerrado" : estilo ? ", bloqueado" : ""}${pasado ? ", ya pasó" : ""}`}
-                  accessibilityHint="Bloquea o libera el día completo"
-                  onPress={() => tocarDia(d)}
-                  style={[
-                    s.cabDia,
-                    {
-                      backgroundColor: estilo?.fondo ?? LIBRE.fondo,
-                      borderColor: estilo?.borde ?? LIBRE.borde,
-                    },
-                    (cerrado || d.fecha < hoy) && s.apagado,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      s.diaNom,
-                      { color: estilo?.texto ?? colors.textSecondary },
-                    ]}
-                  >
-                    {d.diaNom}
-                  </Text>
-                  {guardandoEn(d, 0, 24 * 60, true) ? (
-                    <ActivityIndicator
-                      size="small"
-                      color={estilo?.texto ?? colors.primaryText}
-                      style={s.iconoDia}
-                    />
-                  ) : estilo ? (
-                    <Ionicons
-                      name={estilo.simbolo}
-                      size={20}
-                      color={estilo.texto}
-                      style={s.iconoDia}
-                    />
-                  ) : (
-                    <Text style={[s.diaNum, { color: colors.textPrimary }]}>
-                      {d.num}
-                    </Text>
-                  )}
-                  {cerrado ? (
-                    // "—" como en las casillas y la leyenda: "Cerrado" a 12 px no cabe en la columna
-                    <Text style={[s.cerrado, { color: colors.textSecondary }]}>
-                      —
-                    </Text>
-                  ) : null}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {filas.map((fila) => {
-            const ini = fila.ini;
-            return (
-              <View key={ini} style={s.fila}>
-                <View style={s.colHora}>
+          {/* Horas fijas a la izquierda; los días se desplazan en horizontal si no caben con
+              casillas de LADO_CASILLA (celular angosto). En pantallas anchas no hay desplazamiento. */}
+          <View style={s.rejilla}>
+            <View style={s.colHora}>
+              <View style={{ height: altoCabecera }} />
+              {filas.map((fila) => (
+                <View key={fila.ini} style={s.horaFila}>
                   <Text style={[s.hora, { color: colors.textSecondary }]}>
-                    {minutosAHora(ini)}
+                    {minutosAHora(fila.ini)}
                   </Text>
                 </View>
-                {dias.map((d) => {
-                  const fin = finDe(d.diaSemana, fila);
-                  const bloqueo = estadoCelda(d, ini, fin);
-                  const cita = coberturaCita(d.fecha, ini, fin);
-                  const completa =
-                    !!cita && cita.desde <= 0.01 && cita.hasta >= 0.99;
-                  // Una cita que llena la casilla la pinta toda; si no, solo su parte
-                  const estilo = completa ? CON_CITA : bloqueo;
-                  const abierto = abiertoEn(d.diaSemana, ini);
-                  const guardando = guardandoEn(d, ini, fin);
-                  const pasado = modo === "fecha" && d.fecha < hoy;
-                  const deshabilitado = !esAdmin || pasado || (!abierto && !estilo && !cita);
-                  return (
-                    <TouchableOpacity
-                      key={d.fecha + ini}
-                      disabled={deshabilitado}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: deshabilitado }}
-                      accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}, ${minutosAHora(ini)}${guardando ? ", guardando" : cita ? ", con cita" : bloqueo ? ", bloqueado" : abierto ? ", libre" : ", cerrado"}${pasado ? ", ya pasó" : ""}`}
-                      accessibilityHint="Bloquea o libera esta hora"
-                      onPress={() => tocarCelda(d, fila)}
-                      style={[
-                        s.celda,
-                        {
-                          backgroundColor: estilo?.fondo ?? LIBRE.fondo,
-                          borderColor: estilo?.borde ?? LIBRE.borde,
-                        },
-                        (!abierto || d.fecha < hoy) && s.apagado,
-                        !abierto &&
-                          !estilo &&
-                          !cita && { backgroundColor: "transparent" },
-                      ]}
-                    >
-                      {cita && !completa ? (
-                        <View
-                          pointerEvents="none"
-                          style={[
-                            s.parteCita,
-                            {
-                              top: `${cita.desde * 100}%`,
-                              height: `${(cita.hasta - cita.desde) * 100}%`,
-                              backgroundColor: CON_CITA.fondo,
-                            },
-                          ]}
-                        />
-                      ) : null}
-                      {guardando ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={estilo?.texto ?? colors.primaryText}
-                        />
-                      ) : cita ? (
-                        <Ionicons
-                          name={CON_CITA.simbolo}
-                          size={16}
-                          color={CON_CITA.texto}
-                        />
-                      ) : estilo ? (
-                        <Ionicons
-                          name={estilo.simbolo}
-                          size={16}
-                          color={estilo.texto}
-                        />
-                      ) : !abierto ? (
+              ))}
+            </View>
+            <ScrollView
+              horizontal
+              style={s.desplazable}
+              contentContainerStyle={s.contenidoDias}
+            >
+              <View style={s.dias}>
+                <View
+                  style={s.fila}
+                  onLayout={(e) => setAltoCabecera(e.nativeEvent.layout.height)}
+                >
+                  {dias.map((d) => {
+                    const estilo = estadoDia(d);
+                    const cerrado = !abreEseDia(d.diaSemana);
+                    // En "Solo ese día" un día pasado no se puede tocar (en "Cada semana" vale el día de la semana)
+                    const pasado = modo === "fecha" && d.fecha < hoy;
+                    const deshabilitado =
+                      !esAdmin || pasado || (cerrado && !estilo);
+                    return (
+                      <TouchableOpacity
+                        key={d.fecha}
+                        // Un bloqueo que ya existía en un día cerrado se puede liberar
+                        disabled={deshabilitado}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: deshabilitado }}
+                        accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}${cerrado ? ", cerrado" : estilo ? ", bloqueado" : ""}${pasado ? ", ya pasó" : ""}`}
+                        accessibilityHint="Bloquea o libera el día completo"
+                        onPress={() => tocarDia(d)}
+                        style={[
+                          s.cabDia,
+                          {
+                            backgroundColor: estilo?.fondo ?? LIBRE.fondo,
+                            borderColor: estilo?.borde ?? LIBRE.borde,
+                          },
+                          (cerrado || d.fecha < hoy) && s.apagado,
+                        ]}
+                      >
                         <Text
                           style={[
-                            s.cerradoCelda,
-                            { color: colors.textSecondary },
+                            s.diaNom,
+                            { color: estilo?.texto ?? colors.textSecondary },
                           ]}
                         >
-                          —
+                          {d.diaNom}
                         </Text>
-                      ) : null}
-                    </TouchableOpacity>
+                        {guardandoEn(d, 0, 24 * 60, true) ? (
+                          <ActivityIndicator
+                            size="small"
+                            color={estilo?.texto ?? colors.primaryText}
+                            style={s.iconoDia}
+                          />
+                        ) : estilo ? (
+                          <Ionicons
+                            name={estilo.simbolo}
+                            size={20}
+                            color={estilo.texto}
+                            style={s.iconoDia}
+                          />
+                        ) : (
+                          <Text
+                            style={[s.diaNum, { color: colors.textPrimary }]}
+                          >
+                            {d.num}
+                          </Text>
+                        )}
+                        {cerrado ? (
+                          // "—" como en las casillas y la leyenda: "Cerrado" a 12 px no cabe en la columna
+                          <Text
+                            style={[s.cerrado, { color: colors.textSecondary }]}
+                          >
+                            —
+                          </Text>
+                        ) : null}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {filas.map((fila) => {
+                  const ini = fila.ini;
+                  return (
+                    <View key={ini} style={s.fila}>
+                      {dias.map((d) => {
+                        const fin = finDe(d.diaSemana, fila);
+                        const bloqueo = estadoCelda(d, ini, fin);
+                        const cita = coberturaCita(d.fecha, ini, fin);
+                        const completa =
+                          !!cita && cita.desde <= 0.01 && cita.hasta >= 0.99;
+                        // Una cita que llena la casilla la pinta toda; si no, solo su parte
+                        const estilo = completa ? CON_CITA : bloqueo;
+                        const abierto = abiertoEn(d.diaSemana, ini);
+                        const guardando = guardandoEn(d, ini, fin);
+                        const pasado = modo === "fecha" && d.fecha < hoy;
+                        const deshabilitado =
+                          !esAdmin || pasado || (!abierto && !estilo && !cita);
+                        return (
+                          <TouchableOpacity
+                            key={d.fecha + ini}
+                            disabled={deshabilitado}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: deshabilitado }}
+                            accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}, ${minutosAHora(ini)}${guardando ? ", guardando" : cita ? ", con cita" : bloqueo ? ", bloqueado" : abierto ? ", libre" : ", cerrado"}${pasado ? ", ya pasó" : ""}`}
+                            accessibilityHint="Bloquea o libera esta hora"
+                            onPress={() => tocarCelda(d, fila)}
+                            style={[
+                              s.celda,
+                              {
+                                backgroundColor: estilo?.fondo ?? LIBRE.fondo,
+                                borderColor: estilo?.borde ?? LIBRE.borde,
+                              },
+                              (!abierto || d.fecha < hoy) && s.apagado,
+                              !abierto &&
+                                !estilo &&
+                                !cita && { backgroundColor: "transparent" },
+                            ]}
+                          >
+                            {cita && !completa ? (
+                              <View
+                                pointerEvents="none"
+                                style={[
+                                  s.parteCita,
+                                  {
+                                    top: `${cita.desde * 100}%`,
+                                    height: `${(cita.hasta - cita.desde) * 100}%`,
+                                    backgroundColor: CON_CITA.fondo,
+                                  },
+                                ]}
+                              />
+                            ) : null}
+                            {guardando ? (
+                              <ActivityIndicator
+                                size="small"
+                                color={estilo?.texto ?? colors.primaryText}
+                              />
+                            ) : cita ? (
+                              <Ionicons
+                                name={CON_CITA.simbolo}
+                                size={16}
+                                color={CON_CITA.texto}
+                              />
+                            ) : estilo ? (
+                              <Ionicons
+                                name={estilo.simbolo}
+                                size={16}
+                                color={estilo.texto}
+                              />
+                            ) : !abierto ? (
+                              <Text
+                                style={[
+                                  s.cerradoCelda,
+                                  { color: colors.textSecondary },
+                                ]}
+                              >
+                                —
+                              </Text>
+                            ) : null}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                   );
                 })}
               </View>
-            );
-          })}
+            </ScrollView>
+          </View>
         </View>
       )}
 
@@ -859,18 +891,28 @@ const s = StyleSheet.create({
   centro: { flexDirection: "row", alignItems: "center", gap: 8 },
   textoSemana: { fontSize: 14, fontWeight: "bold", letterSpacing: 1 },
   fila: { flexDirection: "row", alignItems: "center" },
+  rejilla: { flexDirection: "row" },
   // 60 px: "08:00 AM" cabe en una línea a 12 px
-  colHora: { width: 60, justifyContent: "center" },
+  colHora: { width: 60 },
+  // Mismo alto que una fila de casillas (casilla + margen arriba y abajo)
+  horaFila: {
+    height: LADO_CASILLA + 2 * MARGEN_CASILLA,
+    justifyContent: "center",
+  },
+  desplazable: { flex: 1 },
+  contenidoDias: { flexGrow: 1 },
+  // Siete días que nunca bajan de LADO_CASILLA: si no caben, se desplazan
+  dias: { flex: 1, minWidth: 7 * (LADO_CASILLA + 2 * MARGEN_CASILLA) },
   hora: { fontSize: 12 },
   cabDia: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 44,
+    minHeight: LADO_CASILLA,
     paddingVertical: 5,
     borderRadius: 6,
     borderWidth: 1,
-    marginHorizontal: 1.5,
+    marginHorizontal: MARGEN_CASILLA,
     marginBottom: 4,
   },
   diaNom: { fontSize: 12, fontWeight: "bold" },
@@ -880,11 +922,11 @@ const s = StyleSheet.create({
   celda: {
     overflow: "hidden",
     flex: 1,
-    height: 44,
+    height: LADO_CASILLA,
     borderRadius: 4,
     borderWidth: 1,
-    marginHorizontal: 1.5,
-    marginVertical: 1.5,
+    marginHorizontal: MARGEN_CASILLA,
+    marginVertical: MARGEN_CASILLA,
     alignItems: "center",
     justifyContent: "center",
   },
