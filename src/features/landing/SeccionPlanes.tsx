@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { IdPlanEquipo } from "@/features/cuenta/api";
-import { nivelPara, precioPara } from "@/features/planes/cobro";
+import { nivelPara, precioPara, textoDescuentoAnual } from "@/features/planes/cobro";
 import type { usePlanes } from "@/features/planes/usePlanes";
 import {
   BotonLanding,
@@ -137,7 +137,7 @@ function TarjetaPrecio({
   const C = useColoresLanding();
   const total = precioPara(planes, profesionales);
   const maximo = planes.maximoProfesionales;
-  const descuento = Math.round(planes.descuentoAnual * 100);
+  const descuento = textoDescuentoAnual(planes.descuentoAnual);
   const fila = (a: string, b: string) => (
     <View
       style={{
@@ -162,7 +162,7 @@ function TarjetaPrecio({
       </T>
       {fila("Cada profesional adicional", `${pesos(planes.precioProfesionalAdicional)} / mes`)}
       {fila("Máximo por negocio", `${maximo} profesionales`)}
-      {fila("Pago anual", `${descuento}% de descuento`)}
+      {descuento ? fila("Pago anual", `${descuento} de descuento`) : null}
 
       <View style={{ marginVertical: 24, backgroundColor: C.oscuro2, borderRadius: 14, padding: 18 }}>
         <T style={{ color: C.grisClaro, fontSize: 13, marginBottom: 10 }}>

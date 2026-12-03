@@ -88,6 +88,7 @@ En el detalle de un negocio con `suscripcion.estadoGuardado` "cancelada" (tambi�
 - "Nueva tarifa" abre `ModalAccion` con los valores de la vigente ya escritos. Precios con `CampoPrecio`; descuento escrito en % (`porcentajeADescuento`: 10 → 0.1, máximo 2 decimales en % = 4 en la fracción); "Desde": Ahora (sin `vigenteDesde`) o fecha `AAAA-MM-DD` + hora `HH:MM` leídas en la zona del backend (`fechaHoraAIso`).
 - "REVISAR" valida lo básico (`validarTarifa`: vacíos, formatos, cargo mínimo ≤ adicional) y lleva el foco al primer error. Luego un paso de confirmación con el resumen, el aviso de pagados/órdenes pendientes y, si rige ya, el aviso en naranja; "CREAR TARIFA" o "VOLVER".
 - Un 400 vuelve al formulario y muestra el mensaje del backend tal cual arriba de los campos. Otros errores, con `avisarError`.
+- En Actividad, `crear_tarifa` se llama "Crear tarifa" y su detalle resume la tarifa nueva (precios, descuento, mínimo, máximo y desde cuándo rige).
 - Las cuentas puras están en `tarifas.ts` y se prueban con `npm test` (`tarifas.test.mjs`).
 
 ## Reglas de datos

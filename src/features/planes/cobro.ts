@@ -24,6 +24,13 @@ export const maximoProfesionales = (
   return null;
 };
 
+// Descuento por pagar el año, para mostrar: 0.1 -> "10 %", 0.125 -> "12,5 %". null si no hay (0, falta o
+// no es un número): entonces no se habla de ahorro. El espacio antes de "%" no parte la línea.
+export const textoDescuentoAnual = (descuento: number | null | undefined): string | null =>
+  typeof descuento === "number" && descuento > 0
+    ? `${(descuento * 100).toLocaleString("es-CO", { maximumFractionDigits: 2 })} %`
+    : null;
+
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
 
 // Sin datos del backend (ya está en el máximo o falló la consulta) no se inventa ninguna cifra

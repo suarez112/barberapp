@@ -1,7 +1,16 @@
 // Pruebas del aviso de cargo al sumar un profesional (npm test)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { maximoProfesionales, SIN_MONTO, textoCargoNuevo } from "./cobro.ts";
+import { maximoProfesionales, SIN_MONTO, textoCargoNuevo, textoDescuentoAnual } from "./cobro.ts";
+
+test("descuento anual para mostrar: sin decimales de más, y nada si es 0 o falta", () => {
+  assert.equal(textoDescuentoAnual(0.1), "10 %");
+  assert.equal(textoDescuentoAnual(0.125), "12,5 %");
+  assert.equal(textoDescuentoAnual(0.1234), "12,34 %");
+  assert.equal(textoDescuentoAnual(0), null);
+  assert.equal(textoDescuentoAnual(null), null);
+  assert.equal(textoDescuentoAnual(undefined), null);
+});
 
 const proximo = {
   cargoHoy: 12500,

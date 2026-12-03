@@ -10,13 +10,14 @@ import { avisar } from "@/utils/dialogos";
 import { formatearPesos } from "@/utils/formato";
 import { PlanSuscripcion, Suscripcion } from "../cuenta/api";
 import { useConfiguracionPagos } from "../pagos/useConfiguracionPagos";
-import { nivelPara, precioPara } from "./cobro";
+import { nivelPara, precioPara, textoDescuentoAnual } from "./cobro";
 import { useFunciones } from "./funcionesContexto";
 import { usePlanes } from "./usePlanes";
 
-const PERIODOS: { valor: PlanSuscripcion; texto: string; nota?: string }[] = [
+// El ahorro del anual sale de /planes (descuentoAnual); sin descuento no hay nota
+const periodos = (descuento: string | null): { valor: PlanSuscripcion; texto: string; nota?: string }[] => [
   { valor: "mensual", texto: "Mensual" },
-  { valor: "anual", texto: "Anual", nota: "Ahorra 10 %" },
+  { valor: "anual", texto: "Anual", nota: descuento ? `Ahorra ${descuento}` : undefined },
 ];
 
 const GARANTIAS = ["15 días gratis", "Sin tarjeta para probar", "Cancela cuando quieras"];
@@ -62,6 +63,7 @@ export default function ListaPlanes({
   const anterior = planes.niveles[planes.niveles.findIndex((x) => x.id === nivel.id) - 1];
   const precio = precioPara(planes, n)[periodo];
   const sufijo = periodo === "mensual" ? "al mes" : "al año";
+  const descuento = textoDescuentoAnual(planes.descuentoAnual);
   const nuevas = funciones?.funciones.filter((f) => f.planRequerido?.id === nivel.id) ?? [];
   const esActual =
     suscripcion?.estado === "activa" && suscripcion.plan === periodo && suscripcion.profesionalesCobrados === n;
@@ -113,7 +115,7 @@ export default function ListaPlanes({
       </Text>
 
       <View style={[styles.segmento, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
-        {PERIODOS.map((op) => {
+        {periodos(descuento).map((op) => {
           const activo = periodo === op.valor;
           return (
             <Pressable
@@ -173,7 +175,7 @@ export default function ListaPlanes({
         <Text style={[styles.unidad, { color: colors.textSecondary }]}>
           {dinero(planes.precioPrimerProfesional)} el primer profesional y {dinero(planes.precioProfesionalAdicional)}{" "}
           cada adicional
-          {periodo === "anual" ? `, con ${Math.round(planes.descuentoAnual * 100)} % menos pagando el año` : ""}.
+          {periodo === "anual" && descuento ? `, con ${descuento} menos pagando el año` : ""}.
         </Text>
 
         <View style={styles.funciones}>

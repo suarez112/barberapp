@@ -1,3 +1,4 @@
+import { textoDescuentoAnual } from "../planes/cobro";
 import { AccionActividad, EstadoNegocio, EstadoPago, EstadoPqrs, FiltroEstado } from "./api";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -186,6 +187,7 @@ export const ACCIONES: Record<string, string> = {
   pago_aprobado: "Pago aprobado",
   crear_categoria: "Crear categoría",
   editar_categoria: "Editar categoría",
+  crear_tarifa: "Crear tarifa",
   aprobar_pago_manual: "Aprobar pago manual",
   rechazar_pago_manual: "Rechazar pago manual",
   actualizar_formas_pago: "Actualizar formas de pago",
@@ -299,6 +301,27 @@ export const resumirPagoActivacion = (pago: unknown) => {
     .join(" · ");
 };
 
+// Una tarifa creada en una línea: "$39.000 + $27.000 por adicional · 12,5 % anual · mín. $12.000 · máx. 12 · desde 1 ene 2027 · 00:00"
+const resumirTarifa = (tarifa: unknown) => {
+  if (!tarifa || typeof tarifa !== "object") return "";
+  const t = tarifa as Record<string, unknown>;
+  const numero = (v: unknown) => (typeof v === "number" ? v : null);
+  const primer = numero(t.precioPrimerProfesional);
+  const adicional = numero(t.precioProfesionalAdicional);
+  const minimo = numero(t.cargoMinimo);
+  const maximo = numero(t.maxProfesionales);
+  const descuento = numero(t.descuentoAnual);
+  return [
+    primer !== null ? `${formatearPesos(primer)}${adicional !== null ? ` + ${formatearPesos(adicional)} por adicional` : ""}` : "",
+    descuento !== null ? `${textoDescuentoAnual(descuento) ?? "sin descuento"} anual` : "",
+    minimo !== null ? `mín. ${formatearPesos(minimo)}` : "",
+    maximo !== null ? `máx. ${maximo}` : "",
+    typeof t.vigenteDesde === "string" ? `desde ${formatearFecha(t.vigenteDesde, true)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
+
 // Resumen corto del campo `detalle` de una acción (ej. "7 días: hasta 10 nov 2026").
 // Una acción sin resumen propio devuelve "" (la tabla muestra "—").
 export const resumirDetalle = (accion: AccionActividad, detalle: Record<string, unknown> | null) => {
@@ -345,6 +368,8 @@ export const resumirDetalle = (accion: AccionActividad, detalle: Record<string, 
       if (antes.activa !== despues.activa) cambios.push(despues.activa ? "Reactivada" : "Desactivada");
       return cambios.join(" · ");
     }
+    case "crear_tarifa":
+      return resumirTarifa(detalle.tarifa);
     case "cmd_crear_superadmin":
     case "cmd_reiniciar_superadmin":
     case "cmd_restablecer_superadmin":
