@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Boton from "@/components/ui/Boton";
+import { fondoBotonApagado, textoBotonApagado } from "@/components/ui/estiloBotonApagado";
 import BotonIcono from "@/components/ui/BotonIcono";
 import CampoTelefono from "@/components/ui/CampoTelefono";
 import CampoTexto from "@/components/ui/CampoTexto";
@@ -535,7 +536,8 @@ export default function NuevaCitaHoja({
               ayuda="Agenda la cita con los datos de la hoja"
               onPress={agendar}
               deshabilitado={enviando || !hora}
-              style={styles.agendar}
+              style={[styles.agendar, fondoBotonApagado(colors, enviando || !hora)]}
+              textStyle={textoBotonApagado(colors, enviando || !hora)}
             />
           </ScrollView>
         </View>

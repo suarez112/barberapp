@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
+import { fondoBotonApagado, textoBotonApagado } from "@/components/ui/estiloBotonApagado";
 import Desplegable from "@/components/ui/Desplegable";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
@@ -106,6 +107,8 @@ export default function HorariosReserva({ perfil, onGuardar }: Props) {
         titulo={guardando ? "GUARDANDO…" : "GUARDAR HORARIOS DE RESERVA"}
         ayuda="Guarda cada cuántos minutos pueden agendar tus clientes"
         deshabilitado={!cambio || guardando}
+        style={fondoBotonApagado(colors, !cambio || guardando)}
+        textStyle={textoBotonApagado(colors, !cambio || guardando)}
         onPress={guardar}
       />
     </View>

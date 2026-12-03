@@ -3,6 +3,7 @@ import * as Location from "expo-location";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
+import { fondoBotonApagado, textoBotonApagado } from "@/components/ui/estiloBotonApagado";
 import { registrarCausa } from "@/services/api/errores";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { avisar } from "@/utils/dialogos";
@@ -212,6 +213,8 @@ export default function UbicacionNegocio({ perfil, onGuardar }: Props) {
         ayuda="Guarda el punto del pin como ubicación del negocio"
         onPress={guardar}
         deshabilitado={!cambiado || guardando}
+        style={fondoBotonApagado(colors, !cambiado || guardando)}
+        textStyle={textoBotonApagado(colors, !cambiado || guardando)}
       />
 
       {!cambiado && guardado && perfil.googleMapsUrl ? (
