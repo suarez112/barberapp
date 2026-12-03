@@ -22,18 +22,20 @@ import InicioSuperadmin from "./InicioSuperadmin";
 import NegociosSuperadmin from "./NegociosSuperadmin";
 import PagosSuperadmin from "./PagosSuperadmin";
 import PqrsSuperadmin from "./PqrsSuperadmin";
+import PreciosSuperadmin from "./PreciosSuperadmin";
 import { EstadoPqrs, FiltroEstado } from "./api";
 import { useSuperadmin } from "./SuperadminContext";
 import { MARGEN_CELULAR, useCelular } from "./useCelular";
 import { useInactividad } from "./useInactividad";
 
-type Seccion = "inicio" | "negocios" | "pagos" | "pqrs" | "categorias" | "actividad";
+type Seccion = "inicio" | "negocios" | "pagos" | "precios" | "pqrs" | "categorias" | "actividad";
 type Icono = ComponentProps<typeof Ionicons>["name"];
 
 const SECCIONES: { id: Seccion; texto: string; icono: Icono }[] = [
   { id: "inicio", texto: "Inicio", icono: "grid-outline" },
   { id: "negocios", texto: "Negocios", icono: "storefront-outline" },
   { id: "pagos", texto: "Pagos", icono: "card-outline" },
+  { id: "precios", texto: "Precios", icono: "cash-outline" },
   { id: "pqrs", texto: "PQRS", icono: "chatbubble-ellipses-outline" },
   { id: "categorias", texto: "Categorías", icono: "pricetags-outline" },
   { id: "actividad", texto: "Actividad", icono: "list-outline" },
@@ -155,6 +157,7 @@ export default function PanelSuperadmin() {
           <NegociosSuperadmin idInicial={negocioAbierto} estadoInicial={filtroNegocios} />
         )}
         {seccion === "pagos" && <PagosSuperadmin />}
+        {seccion === "precios" && <PreciosSuperadmin />}
         {seccion === "pqrs" && <PqrsSuperadmin estadoInicial={filtroPqrs} />}
         {seccion === "categorias" && <CategoriasSuperadmin />}
         {seccion === "actividad" && <ActividadSuperadmin />}

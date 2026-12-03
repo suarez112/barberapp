@@ -1,4 +1,5 @@
 import { request } from "../../services/api/http";
+import type { DatosTarifaNueva } from "./tarifas";
 
 const BASE = "/api/v1/superadmin";
 
@@ -104,7 +105,7 @@ export type IngresosPlataforma = CifrasIngreso & {
   profesionales: { cobradosEnTotal: number; promedioPorNegocio: number | null };
   // Mensual estimado por negocio activo (el anual cuenta 1/12); bruto/neto are null without active businesses
   ingresoPromedioPorNegocio: { bruto: number | null; neto: number | null } | null;
-  // Un grupo por cada número de 1 a 10 profesionales cobrados; "ingresoMensual" es estimado
+  // Un grupo por cada número de profesionales cobrados, de 1 al máximo de la tarifa vigente; "ingresoMensual" es estimado
   // y cuenta solo los negocios activos del grupo (el anual cuenta 1/12)
   negociosPorProfesionales: {
     profesionales: number;
@@ -351,3 +352,41 @@ export const resincronizarPago = (token: string, referencia: string) =>
     `${BASE}/pagos/${encodeURIComponent(referencia)}/resincronizar`,
     { method: "POST", token },
   );
+
+// ---- Tarifas (precios con historial; nunca se editan: un cambio es una tarifa nueva) ----
+
+export type EstadoTarifa = "vigente" | "programada" | "anterior";
+
+export type Tarifa = {
+  id: string;
+  precioPrimerProfesional: number;
+  precioProfesionalAdicional: number;
+  // 0.1 = 10 % menos pagando por año
+  descuentoAnual: number;
+  cargoMinimo: number;
+  maxProfesionales: number;
+  // ISO con la zona de la plataforma (zonaHoraria)
+  vigenteDesde: string;
+  // Correo del superadmin que la creó
+  creadaPor: string;
+  motivo: string;
+  creadaEn: string;
+  estado: EstadoTarifa;
+};
+
+export type RespuestaTarifas = {
+  vigente: Tarifa | null;
+  // De la más próxima a la más lejana
+  programadas: Tarifa[];
+  // Todas, de la vigencia más reciente a la más antigua
+  historial: Tarifa[];
+  // Zona en la que se muestran y se escriben las fechas (ej. "America/Bogota")
+  zonaHoraria: string;
+};
+
+export const listarTarifas = (token: string, signal?: AbortSignal) =>
+  request<RespuestaTarifas>(`${BASE}/tarifas`, { token, signal });
+
+// Sin vigenteDesde rige desde ya. Un 400 trae el mensaje en español para mostrar tal cual.
+export const crearTarifa = (token: string, datos: DatosTarifaNueva) =>
+  request<{ mensaje: string; tarifa: Tarifa }>(`${BASE}/tarifas`, { method: "POST", body: datos, token });

@@ -7,8 +7,8 @@
 ## Estructura (`features/superadmin/`)
 
 - `SuperadminScreen` (login o panel), `LoginSuperadmin` (correo, contraseña y código de 6 dígitos del autenticador, `POST /api/v1/superadmin/login`).
-- `PanelSuperadmin`: desde 980 px (`ANCHO_PANEL_ANCHO`, el mismo corte del panel de Admin) menú lateral (Inicio, Negocios, Pagos, PQRS, Categorías, Actividad, cambio de tema, "Cerrar sesión"). Ingresos y Estadísticas no son secciones: van dentro de Inicio.
-- Un archivo por sección: `InicioSuperadmin`, `NegociosSuperadmin` + `DetalleNegocio`, `PagosSuperadmin`, `PqrsSuperadmin` + `DetallePqrs`, `ActividadSuperadmin`.
+- `PanelSuperadmin`: desde 980 px (`ANCHO_PANEL_ANCHO`, el mismo corte del panel de Admin) menú lateral (Inicio, Negocios, Pagos, Precios, PQRS, Categorías, Actividad, cambio de tema, "Cerrar sesión"). Ingresos y Estadísticas no son secciones: van dentro de Inicio.
+- Un archivo por sección: `InicioSuperadmin`, `NegociosSuperadmin` + `DetalleNegocio`, `PagosSuperadmin`, `PreciosSuperadmin`, `PqrsSuperadmin` + `DetallePqrs`, `ActividadSuperadmin`.
 - `api.ts` (todas las llamadas bajo `/api/v1/superadmin`), `useCargar.ts` (carga una lista con el token y conserva los datos previos mientras llega la siguiente página) y `components/` (`Tabla`, `Paginacion`, `ModalAccion`, `AccionNegocioModal`, `Ficha`, `EstadoCarga`, `Encabezado`).
 
 ## Modo celular (menos de 980 px)
@@ -79,6 +79,16 @@ En el detalle de un negocio con `suscripcion.estadoGuardado` "cancelada" (tambi�
 - Desde 980 px de ventana: `Tabla` (Fecha, Negocio, Periodo, Monto, Estado, Referencia). Sigue siendo una sola parada de Tab: Enter en una fila no aprobada abre la re-sincronización (`puedeAbrir` / `ayudaFila` de `Tabla`); el botón "Re-sincronizar" de la fila es solo para el mouse (`focusable={false}`).
 - Menos de 980 px: tarjetas (`TarjetaLista`) con los mismos datos y el botón al pie.
 - "Re-sincronizar" (solo pagos no aprobados) abre `ModalAccion` con la explicación y llama `POST /pagos/:referencia/resincronizar`. El `mensaje` del backend se muestra arriba de la lista con su color (`activada` éxito; `ya_aprobada`, `pendiente`, `sin_registro` informativo; `rechazada`, `anulada` aviso) y la fila se reemplaza por el `pago` que devuelve. 404, 409, 502 y 503 muestran el mensaje del backend dentro de la ventana.
+
+## Precios
+
+`PreciosSuperadmin` (`GET /api/v1/superadmin/tarifas` → `{ vigente, programadas, historial, zonaHoraria }`). Las tarifas nunca se editan ni se borran: un cambio es una tarifa nueva (`POST /api/v1/superadmin/tarifas`).
+
+- Arriba `Ficha` "Tarifa vigente"; debajo "Programadas" (solo si hay) e "Historial" (solo las `anterior`, la más reciente primero). Desde 980 px son `Tabla`; en el celular, `TarjetaLista`. Fechas con `formatearFechaEnZona` en la `zonaHoraria` del backend.
+- "Nueva tarifa" abre `ModalAccion` con los valores de la vigente ya escritos. Precios con `CampoPrecio`; descuento escrito en % (`porcentajeADescuento`: 10 → 0.1, máximo 2 decimales en % = 4 en la fracción); "Desde": Ahora (sin `vigenteDesde`) o fecha `AAAA-MM-DD` + hora `HH:MM` leídas en la zona del backend (`fechaHoraAIso`).
+- "REVISAR" valida lo básico (`validarTarifa`: vacíos, formatos, cargo mínimo ≤ adicional) y lleva el foco al primer error. Luego un paso de confirmación con el resumen, el aviso de pagados/órdenes pendientes y, si rige ya, el aviso en naranja; "CREAR TARIFA" o "VOLVER".
+- Un 400 vuelve al formulario y muestra el mensaje del backend tal cual arriba de los campos. Otros errores, con `avisarError`.
+- Las cuentas puras están en `tarifas.ts` y se prueban con `npm test` (`tarifas.test.mjs`).
 
 ## Reglas de datos
 

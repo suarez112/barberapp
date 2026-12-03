@@ -22,6 +22,10 @@ type Props = {
   error?: string | null;
   onConfirmar: () => void;
   onCerrar: () => void;
+  // Segundo botón (por defecto CANCELAR, que cierra). Ej. VOLVER a un paso anterior
+  textoCancelar?: string;
+  ayudaCancelar?: string;
+  onCancelar?: () => void;
   children: ReactNode;
 };
 
@@ -39,6 +43,9 @@ export default function ModalAccion({
   error = null,
   onConfirmar,
   onCerrar,
+  textoCancelar = "CANCELAR",
+  ayudaCancelar = "Cierra la ventana sin hacer cambios",
+  onCancelar,
   children,
 }: Props) {
   const { colors } = useAppTheme();
@@ -71,11 +78,11 @@ export default function ModalAccion({
         style={styles.confirmar}
       />
       <Boton
-        titulo="CANCELAR"
-        ayuda="Cierra la ventana sin hacer cambios"
+        titulo={textoCancelar}
+        ayuda={ayudaCancelar}
         variante="secundario"
         deshabilitado={enviando}
-        onPress={onCerrar}
+        onPress={onCancelar ?? onCerrar}
       />
     </>
   );
