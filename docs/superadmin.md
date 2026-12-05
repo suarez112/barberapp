@@ -74,7 +74,7 @@ En el detalle de un negocio con `suscripcion.estadoGuardado` "cancelada" (tambi�
 
 ## Pagos
 
-`PagosSuperadmin` (`GET /api/v1/superadmin/pagos?estado=&mes=&pagina=&limite=`): órdenes de la pasarela, de la más reciente a la más antigua. Filtros: Estado (`Desplegable`: Todos, Pendiente, Aprobada, Rechazada, Anulada) y Mes (no hay selector de mes en la app: campo de texto "ej: 2026-11"; un mes con otro formato muestra el error y no filtra). Total "N pagos" y `Paginacion`.
+`PagosSuperadmin` (`GET /api/v1/superadmin/pagos?estado=&mes=&pagina=&limite=`): órdenes de la pasarela, de la más reciente a la más antigua. Filtros: Estado (`Desplegable`: Todos, Pendiente, Aprobada, Rechazada, Anulada) y Mes (`Desplegable` con "Todos los meses" y los últimos 24 meses, de `opcionesDeMes` en `fechasFiltro.ts`; envía `AAAA-MM`, y "Todos" no envía `mes`). Total "N pagos" y `Paginacion`.
 
 - Desde 980 px de ventana: `Tabla` (Fecha, Negocio, Periodo, Monto, Estado, Referencia). Sigue siendo una sola parada de Tab: Enter en una fila no aprobada abre la re-sincronización (`puedeAbrir` / `ayudaFila` de `Tabla`); el botón "Re-sincronizar" de la fila es solo para el mouse (`focusable={false}`).
 - Menos de 980 px: tarjetas (`TarjetaLista`) con los mismos datos y el botón al pie.
@@ -85,7 +85,7 @@ En el detalle de un negocio con `suscripcion.estadoGuardado` "cancelada" (tambi�
 `PreciosSuperadmin` (`GET /api/v1/superadmin/tarifas` → `{ vigente, programadas, historial, zonaHoraria }`). Las tarifas nunca se editan ni se borran: un cambio es una tarifa nueva (`POST /api/v1/superadmin/tarifas`).
 
 - Arriba `Ficha` "Tarifa vigente"; debajo "Programadas" (solo si hay) e "Historial" (solo las `anterior`, la más reciente primero). Desde 980 px son `Tabla`; en el celular, `TarjetaLista`. Fechas con `formatearFechaEnZona` en la `zonaHoraria` del backend.
-- "Nueva tarifa" abre `ModalAccion` con los valores de la vigente ya escritos. Precios con `CampoPrecio`; descuento escrito en % (`porcentajeADescuento`: 10 → 0.1, máximo 2 decimales en % = 4 en la fracción); "Desde": Ahora (sin `vigenteDesde`) o fecha `AAAA-MM-DD` + hora `HH:MM` leídas en la zona del backend (`fechaHoraAIso`).
+- "Nueva tarifa" abre `ModalAccion` con los valores de la vigente ya escritos. Precios con `CampoPrecio`; descuento escrito en % (`porcentajeADescuento`: 10 → 0.1, máximo 2 decimales en % = 4 en la fracción); "Desde": Ahora (sin `vigenteDesde`) o fecha (`SelectorDias`, desde hoy en la zona del backend, `hoyEnZona`) + hora (`Desplegable` cada 15 min), leídas en esa zona (`fechaHoraAIso`). `validarTarifa` rechaza un "Desde" anterior a ahora.
 - "REVISAR" valida lo básico (`validarTarifa`: vacíos, formatos, cargo mínimo ≤ adicional) y lleva el foco al primer error. Luego un paso de confirmación con el resumen, el aviso de pagados/órdenes pendientes y, si rige ya, el aviso en naranja; "CREAR TARIFA" o "VOLVER".
 - Un 400 vuelve al formulario y muestra el mensaje del backend tal cual arriba de los campos. Otros errores, con `avisarError`.
 - En Actividad, `crear_tarifa` se llama "Crear tarifa" y su detalle resume la tarifa nueva (precios, descuento, mínimo, máximo y desde cuándo rige).
