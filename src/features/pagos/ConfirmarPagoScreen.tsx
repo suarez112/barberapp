@@ -10,6 +10,8 @@ import { consultarEstadoPago, ResultadoPago } from "./api";
 import AvisoModoPrueba from "./AvisoModoPrueba";
 import { useDestinoPanel } from "../sesion/useDestinoPanel";
 import { useConfiguracionPagos } from "./useConfiguracionPagos";
+import { resultadoCargo } from "../equipo/pendientes";
+import { leerPagoProfesional } from "../equipo/retornoPago";
 
 // Esperas (ms) entre consultas automáticas mientras el pago sigue pendiente: unos 50 s en total.
 // Pasado ese tiempo queda el botón para consultar a mano.
@@ -29,6 +31,9 @@ export default function ConfirmarPagoScreen() {
   // Consultas automáticas ya hechas y si todavía se espera otra
   const automaticas = useRef(0);
   const [esperando, setEsperando] = useState(false);
+  // Nombre del profesional si este pago era su cargo (lo guardó Equipo antes de ir a la pasarela);
+  // null si es el pago del plan
+  const [profesional] = useState(() => (referencia ? leerPagoProfesional(String(referencia)) : null));
 
   useEffect(() => {
     if (!referencia) return;
@@ -66,6 +71,12 @@ export default function ConfirmarPagoScreen() {
   };
 
   const irAlPanel = () => router.replace(destinoPanel);
+  // El cargo de un profesional vuelve a Equipo, que consulta la lista otra vez y muestra su estado real.
+  // En web la sesión vive en memoria: al volver de la pasarela casi siempre hay que iniciarla de nuevo.
+  const irAEquipo = () =>
+    destinoPanel === "/admin" || destinoPanel === "/panel"
+      ? router.replace({ pathname: destinoPanel, params: { pestana: "equipo" } })
+      : router.replace({ pathname: "/login", params: { volverA: "equipo" } });
 
   const contenido = () => {
     if (error) {
@@ -84,6 +95,44 @@ export default function ConfirmarPagoScreen() {
         <View>
           <ActivityIndicator accessibilityLabel="Consultando tu pago" color={colors.primaryText} style={styles.cargando} />
           <Text style={[styles.texto, styles.centro, { color: colors.textSecondary }]}>Consultando tu pago…</Text>
+        </View>
+      );
+    }
+
+    if (profesional) {
+      const textos = resultadoCargo(resultado.estado, profesional);
+      const color =
+        resultado.estado === "aprobado"
+          ? colors.exitoTexto
+          : resultado.estado === "pendiente"
+            ? colors.avisoTexto
+            : colors.peligroTexto;
+      const sigueEsperando = resultado.estado === "pendiente" && esperando;
+      return (
+        <View>
+          <Text accessibilityLiveRegion="polite" style={[styles.estado, { color }]}>
+            {textos.titulo}
+          </Text>
+          <Text style={[styles.texto, { color: colors.textPrimary }]}>{textos.mensaje}</Text>
+          {sigueEsperando ? (
+            <>
+              <ActivityIndicator accessibilityLabel="Esperando la confirmación del pago" color={colors.primaryText} style={styles.cargando} />
+              <Text style={[styles.texto, styles.centro, { color: colors.textSecondary }]}>
+                Esperando la confirmación de Wompi. No cierres esta página.
+              </Text>
+            </>
+          ) : null}
+          <Text style={[styles.nota, { color: colors.textSecondary }]}>Referencia: {referencia}</Text>
+          {resultado.estado === "pendiente" && !esperando ? (
+            <Boton titulo="CONSULTAR DE NUEVO" ayuda="Vuelve a consultar el estado del pago" onPress={reintentar} style={styles.boton} />
+          ) : null}
+          <Boton
+            titulo="IR A EQUIPO"
+            ayuda="Abre el equipo de tu negocio con el estado actualizado; te pedirá iniciar sesión si hace falta"
+            variante={resultado.estado === "pendiente" && !esperando ? "secundario" : "primario"}
+            onPress={irAEquipo}
+            style={styles.boton}
+          />
         </View>
       );
     }
@@ -141,7 +190,7 @@ export default function ConfirmarPagoScreen() {
   };
 
   return (
-    <Pantalla cabecera={{ onVolver: irAlPanel }}>
+    <Pantalla cabecera={{ onVolver: profesional ? irAEquipo : irAlPanel }}>
       <View style={styles.pagina}>
         <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
           Resultado del pago

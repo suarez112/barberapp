@@ -14,7 +14,8 @@ import TituloSeccion from "@/components/ui/TituloSeccion";
 import VentanaFormulario from "@/components/ui/VentanaFormulario";
 import { PAGOS_EN_APP } from "@/config/pagos";
 import { useFormularioEdicion } from "@/hooks/useFormularioEdicion";
-import { ApiError } from "@/services/api/http";
+import { describirError, registrarCausa } from "@/services/api/errores";
+import { ApiError, esCancelada } from "@/services/api/http";
 import { COLORES } from "@/theme/paleta";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { Barbero, RolEquipo } from "@/types";
@@ -45,11 +46,18 @@ import { Personal } from "../sesion/usePersonal";
 import {
   actualizarProfesional,
   cambiarYoAtiendo,
+  cancelarInvitacion,
   crearProfesional,
   eliminarProfesional,
+  pagarCargoProfesional,
+  ProfesionalPendiente,
   subirFotoProfesional,
 } from "./api";
+import { avisoActivacion, seCobraAlCrear } from "./pendientes";
 import PrivacidadTelefonos from "./PrivacidadTelefonos";
+import { seguirAPasarela } from "./retornoPago";
+import TarjetaPendiente from "./TarjetaPendiente";
+import { usePendientes } from "./usePendientes";
 import { useYoAtiendo } from "./useYoAtiendo";
 
 const ROLES = [
@@ -150,6 +158,16 @@ export default function EquipoAdmin({
     ? (barberos.find((b) => b.id === miPerfilId) ?? yo.estado?.perfil ?? null)
     : null;
   const atiendoYo = yo.estado?.atiendeClientes ?? false;
+  // Pendientes de pago (aparte de los barberos: no se editan ni se eligen en la agenda). Si un pago se aprobó
+  // mientras tanto, el integrante llega como activo y se suma a la lista del negocio.
+  const equipo = usePendientes(token, (activos) =>
+    setBarberos((prev) => {
+      const nuevos = activos.filter((a) => !prev.some((b) => b.id === a.id));
+      return nuevos.length ? [...prev, ...nuevos] : prev;
+    }),
+  );
+  // Integrante pendiente con una acción en curso (pagar o cancelar)
+  const [ocupadoId, setOcupadoId] = useState<string | null>(null);
   // Los demás, con quien usa la app (un integrante administrador) primero
   const otros = barberos
     .filter((b) => b.id !== miPerfilId)
@@ -241,12 +259,20 @@ export default function EquipoAdmin({
       // En el celular no se habla de cobros
     } else if (sumaCobro) {
       // El backend calcula el cargo (/funciones); sin ese dato no se muestra ningún monto
-      const cobro = textoCargoNuevo(datosFunciones?.proximoProfesional);
+      const proximo = datosFunciones?.proximoProfesional;
+      const cobro = textoCargoNuevo(proximo);
+      // Al crear con cargo, el integrante queda pendiente hasta que se apruebe el pago
+      const activacion = enEdicion
+        ? ""
+        : avisoActivacion(campos.nombre.trim(), proximo);
       const ok = await confirmar({
         titulo: "Sumar un profesional a tu cobro",
         mensaje: `${campos.nombre.trim()} atenderá clientes y cuenta como un profesional más.
-${cobro}`,
-        textoAceptar: "SUMAR Y GUARDAR",
+${cobro}${activacion ? `\n${activacion}` : ""}`,
+        textoAceptar:
+          !enEdicion && seCobraAlCrear(proximo)
+            ? "SUMAR Y PAGAR"
+            : "SUMAR Y GUARDAR",
       });
       if (!ok) return;
     } else if (restaCobro) {
@@ -285,9 +311,18 @@ ${AVISO_SIN_REEMBOLSO}`,
           "exito",
         );
       } else {
-        const nuevo = await crearProfesional(token, datos);
-        setBarberos((prev) => [...prev, nuevo]);
+        const creado = await crearProfesional(token, datos);
         onEquipoCambiado?.();
+        if (creado.pendiente) {
+          // Con cargo: queda pendiente de pago (fuera de la agenda) y se sigue a la pasarela
+          const nuevo = creado.profesional;
+          equipo.setPendientes((prev) => [...prev, nuevo]);
+          cerrar();
+          irAPagar(nuevo, nuevo.pago);
+          return;
+        }
+        const nuevo = creado.profesional;
+        setBarberos((prev) => [...prev, nuevo]);
         avisar(
           "¡Éxito!",
           `${nuevo.nombre} registrado${puedeComisiones ? ` con ${nuevo.porcentajeGanancia}% de ganancia` : ""}. Entra con el usuario "${nuevo.usuario}".`,
@@ -300,10 +335,110 @@ ${AVISO_SIN_REEMBOLSO}`,
         avisarEquipoLleno((e as ApiError).message);
         return;
       }
-      avisarError(e, {
+      avisarErrorPago(e, {
         titulo: "No se pudo guardar",
         tituloConflicto: "Usuario en uso",
       });
+    }
+  };
+
+  // Como avisarError, pero un 503 (pasarela sin configurar) muestra el mensaje del servidor:
+  // describirError lo cubre con un texto genérico de 5xx
+  const avisarErrorPago = (
+    e: unknown,
+    opciones: { titulo: string; tituloConflicto?: string },
+  ) => {
+    if (esCancelada(e)) return;
+    if (e instanceof ApiError && e.status === 503 && e.message) {
+      registrarCausa(opciones.titulo, e);
+      const { titulo } = describirError(e, {
+        ...opciones,
+        porDefecto: "Intenta de nuevo.",
+      });
+      avisar(titulo, e.message, "error");
+      return;
+    }
+    avisarError(e, opciones);
+  };
+
+  // Sigue a la pasarela con la orden del cargo. Al volver, /pagar/<referencia> muestra el resultado.
+  // En el celular no se paga: el integrante queda pendiente hasta que se pague desde la web.
+  const irAPagar = (
+    p: ProfesionalPendiente,
+    pago: { referencia: string; urlPago?: string },
+  ) => {
+    if (!PAGOS_EN_APP) {
+      avisar(
+        "Pendiente de activación",
+        `${p.nombre} quedará activo cuando se complete su activación desde la versión web.`,
+        "aviso",
+      );
+      return;
+    }
+    if (!seguirAPasarela(pago.referencia, pago.urlPago, p.nombre)) {
+      avisar(
+        "No se pudo iniciar el pago",
+        `La dirección de la pasarela de pago no es segura. No se cobró nada. ${p.nombre} quedó pendiente de pago: puedes pagar desde la lista del equipo más tarde.`,
+        "error",
+      );
+    }
+  };
+
+  // Pagar o reintentar el cargo de un pendiente. 404 (ya no tiene pago pendiente) y 409 (ya se aprobó)
+  // traen su motivo; la lista se vuelve a consultar para mostrar el estado real.
+  const pagarPendiente = async (p: ProfesionalPendiente) => {
+    if (ocupadoId) return;
+    setOcupadoId(p.id);
+    try {
+      const { pago } = await pagarCargoProfesional(token, p.id);
+      irAPagar(p, pago);
+    } catch (e) {
+      avisarErrorPago(e, {
+        titulo: "No se pudo iniciar el pago",
+        tituloConflicto: "Pago ya aprobado",
+      });
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
+        equipo.recargar();
+      }
+    } finally {
+      setOcupadoId(null);
+    }
+  };
+
+  const cancelarPendiente = async (p: ProfesionalPendiente) => {
+    if (ocupadoId) return;
+    const ok = await confirmar({
+      titulo: "Cancelar invitación",
+      mensaje: `¿Deseas cancelar la invitación de ${p.nombre}? No se activará y su usuario "${p.usuario}" quedará libre.${
+        PAGOS_EN_APP
+          ? "\nSi ya pagaste y el pago está en proceso, espera a que se confirme antes de cancelar."
+          : ""
+      }`,
+      textoAceptar: "CANCELAR INVITACIÓN",
+      textoCancelar: "VOLVER",
+      destructivo: true,
+    });
+    if (!ok) return;
+    setOcupadoId(p.id);
+    try {
+      await cancelarInvitacion(token, p.id);
+      equipo.setPendientes((prev) => prev.filter((x) => x.id !== p.id));
+      onEquipoCambiado?.();
+      avisar(
+        "Invitación cancelada",
+        `${p.nombre} ya no está en el equipo y su usuario quedó libre.`,
+        "exito",
+      );
+    } catch (e) {
+      avisarError(e, {
+        titulo: "No se pudo cancelar",
+        tituloConflicto: "Ya está activo",
+      });
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
+        equipo.recargar();
+      }
+    } finally {
+      setOcupadoId(null);
     }
   };
 
@@ -950,6 +1085,41 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
           </TarjetaFila>
         ))}
       </Cuadricula>
+
+      {equipo.error ? (
+        <View style={styles.errorPendientes}>
+          <Text style={[styles.usuario, { color: colors.peligroTexto }]}>
+            No se pudieron cargar los pendientes de pago. {equipo.error}
+          </Text>
+          <Boton
+            titulo="REINTENTAR"
+            ayuda="Vuelve a cargar los integrantes pendientes de pago"
+            variante="secundario"
+            onPress={equipo.recargar}
+            style={styles.reintentar}
+          />
+        </View>
+      ) : null}
+      {equipo.pendientes.length > 0 ? (
+        <>
+          <TituloSeccion style={styles.tituloLista}>
+            {PAGOS_EN_APP ? "PENDIENTES DE PAGO" : "PENDIENTES DE ACTIVACIÓN"}{" "}
+            ({equipo.pendientes.length})
+          </TituloSeccion>
+          <Cuadricula>
+            {equipo.pendientes.map((p) => (
+              <TarjetaPendiente
+                key={p.id}
+                profesional={p}
+                pagosEnApp={PAGOS_EN_APP}
+                ocupado={ocupadoId !== null}
+                onPagar={() => pagarPendiente(p)}
+                onCancelar={() => cancelarPendiente(p)}
+              />
+            ))}
+          </Cuadricula>
+        </>
+      ) : null}
     </>
   );
 }
@@ -982,4 +1152,5 @@ const styles = StyleSheet.create({
   },
   reintentar: { marginTop: 8 },
   cargandoYo: { alignSelf: "flex-start", marginTop: 6 },
+  errorPendientes: { marginTop: 12 },
 });

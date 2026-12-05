@@ -18,7 +18,8 @@ import { useIniciarSesion } from "./useIniciarSesion";
 export default function LoginScreen() {
   const { colors } = useAppTheme();
   const { back, canGoBack, push, replace } = useRouter();
-  // /pagar manda aquí a quien no tiene sesión y, al entrar, lo devuelve a la página de pago
+  // /pagar manda aquí a quien no tiene sesión y, al entrar, lo devuelve a la página de pago.
+  // volverA=equipo (al volver de pagar el cargo de un profesional) abre la pestaña Equipo del panel.
   const { volverA } = useLocalSearchParams<{ volverA?: string }>();
   const iniciarSesion = useIniciarSesion();
   const [usuario, setUsuario] = useState("");
@@ -44,6 +45,10 @@ export default function LoginScreen() {
     if (!destino) return;
     setUsuario("");
     setClave("");
+    if (volverA === "equipo" && (destino === "/admin" || destino === "/panel")) {
+      replace({ pathname: destino, params: { pestana: "equipo" } });
+      return;
+    }
     replace(volverA === "/pagar" && destino !== "/mis-negocios" ? "/pagar" : destino);
   };
 
