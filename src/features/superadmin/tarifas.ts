@@ -121,6 +121,7 @@ const leerPesos = (texto: string) => {
 export const validarTarifa = (
   c: CamposTarifa,
   zona: string,
+  ahora: Date = new Date(),
 ): { errores: ErroresTarifa; datos: DatosTarifaNueva | null } => {
   const errores: ErroresTarifa = {};
   const primer = leerPesos(c.primer);
@@ -141,11 +142,15 @@ export const validarTarifa = (
 
   let vigenteDesde: string | undefined;
   if (c.desde === "fecha") {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.fecha.trim())) errores.fecha = "Escribe la fecha así: 2027-01-31.";
-    if (!/^\d{1,2}:\d{2}$/.test(c.hora.trim())) errores.hora = "Escribe la hora así: 08:00 (24 horas).";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.fecha.trim())) errores.fecha = "Elige la fecha en el calendario.";
+    if (!/^\d{1,2}:\d{2}$/.test(c.hora.trim())) errores.hora = "Elige la hora.";
     if (!errores.fecha && !errores.hora) {
       vigenteDesde = fechaHoraAIso(c.fecha, c.hora, zona) ?? undefined;
       if (!vigenteDesde) errores.fecha = "Esa fecha u hora no existe.";
+      else if (new Date(vigenteDesde).getTime() < ahora.getTime()) {
+        vigenteDesde = undefined;
+        errores.fecha = "Esa fecha y hora ya pasaron. Elige un momento desde ahora en adelante.";
+      }
     }
   }
   if (!c.motivo.trim()) errores.motivo = "Escribe el motivo del cambio.";

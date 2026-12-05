@@ -3,11 +3,14 @@ import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
 import CampoPrecio from "@/components/ui/CampoPrecio";
 import CampoTexto from "@/components/ui/CampoTexto";
+import Desplegable from "@/components/ui/Desplegable";
 import Selector from "@/components/ui/Selector";
+import SelectorDias from "@/components/ui/SelectorDias";
 import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
 import { ApiError } from "@/services/api/http";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { avisar } from "@/utils/dialogos";
+import { crearDia } from "@/utils/fechas";
 import { formatearPrecioEscrito } from "@/utils/formato";
 import { crearTarifa, listarTarifas, Tarifa } from "./api";
 import Encabezado from "./components/Encabezado";
@@ -18,6 +21,7 @@ import InsigniaEstado from "./components/InsigniaEstado";
 import ModalAccion from "./components/ModalAccion";
 import Tabla, { Columna } from "./components/Tabla";
 import TarjetaLista, { ListaTarjetas } from "./components/TarjetaLista";
+import { HORAS_DEL_DIA, hoyEnZona, sumarDiasAFecha } from "./fechasFiltro";
 import { formatearNumero, formatearPesos } from "./formato";
 import { useSuperadmin } from "./SuperadminContext";
 import { CamposTarifa, descuentoAPorcentaje, ErroresTarifa, formatearFechaEnZona, validarTarifa } from "./tarifas";
@@ -57,6 +61,7 @@ export default function PreciosSuperadmin() {
   const { datos, cargando, error, recargar } = useCargar((t, signal) => listarTarifas(t, signal), "tarifas");
   const zona = datos?.zonaHoraria ?? "America/Bogota";
   const fecha = (valor: string) => formatearFechaEnZona(valor, zona);
+  const hoyZona = hoyEnZona(zona);
 
   const [campos, setCampos] = useState<CamposTarifa | null>(null);
   const [errores, setErrores] = useState<ErroresTarifa>({});
@@ -382,35 +387,38 @@ export default function PreciosSuperadmin() {
             <Selector
               opciones={OPCIONES_DESDE}
               valor={campos.desde}
-              onCambiar={(v) => cambiar("desde", v)}
+              onCambiar={(v) => {
+                // Al elegir "Fecha y hora" ya queda marcado hoy (en la zona de la pantalla)
+                setCampos({ ...campos, desde: v, fecha: v === "fecha" && !campos.fecha ? hoyZona : campos.fecha });
+              }}
               style={styles.selector}
             />
             {campos.desde === "fecha" ? (
-              <View style={styles.fechaHora}>
-                <CampoTexto
-                  etiqueta="Fecha"
-                  obligatorio
-                  error={errores.fecha}
-                  ayuda={`Año-mes-día, en ${nombreZona(zona)}. Ej: 2027-01-31`}
-                  placeholder="2027-01-31"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={10}
-                  value={campos.fecha}
-                  onChangeText={(v) => cambiar("fecha", v)}
-                  style={styles.campoFecha}
+              <View>
+                <Text style={[styles.etiqueta, { color: colors.textPrimary }]}>Fecha</Text>
+                <SelectorDias
+                  seleccionado={crearDia(campos.fecha || hoyZona)}
+                  onSeleccionar={(d) => cambiar("fecha", d.fechaFull)}
+                  desde={hoyZona}
+                  hasta={sumarDiasAFecha(hoyZona, 730)}
                 />
-                <CampoTexto
+                {errores.fecha ? (
+                  <Text accessibilityRole="alert" style={[styles.errorFecha, { color: colors.error }]}>
+                    {errores.fecha}
+                  </Text>
+                ) : null}
+                <Desplegable
                   etiqueta="Hora (24 h)"
-                  obligatorio
+                  ayuda={`Hora de inicio de la tarifa, en ${nombreZona(zona)}`}
+                  placeholder="Elige la hora"
+                  opciones={HORAS_DEL_DIA.map((h) => ({ valor: h, etiqueta: h }))}
+                  valor={campos.hora || null}
+                  onCambiar={(v) => cambiar("hora", v)}
                   error={errores.hora}
-                  ayuda={`Hora y minutos, en ${nombreZona(zona)}. Ej: 08:00`}
-                  placeholder="00:00"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={5}
-                  value={campos.hora}
-                  onChangeText={(v) => cambiar("hora", v)}
-                  style={styles.campoHora}
                 />
+                <Text style={[styles.ayudaDesde, { color: colors.textSecondary }]}>
+                  Fechas y horas en {nombreZona(zona)}.
+                </Text>
               </View>
             ) : (
               <Text style={[styles.ayudaDesde, { color: colors.textSecondary }]}>Rige apenas la crees.</Text>
@@ -449,9 +457,7 @@ const styles = StyleSheet.create({
   sufijo: { paddingRight: 14, fontSize: 15 },
   etiqueta: { fontSize: 14, fontWeight: "600", marginTop: 4, marginBottom: 6 },
   selector: { marginBottom: 8 },
-  fechaHora: { flexDirection: "row", flexWrap: "wrap", columnGap: 12 },
-  campoFecha: { flexGrow: 2, flexBasis: 150 },
-  campoHora: { flexGrow: 1, flexBasis: 100 },
+  errorFecha: { fontSize: 13, marginTop: 4, marginBottom: 8 },
   ayudaDesde: { fontSize: 13, marginBottom: 12 },
   resumen: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 },
   espacio: { marginTop: 12 },

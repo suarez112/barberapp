@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
-import CampoTexto from "@/components/ui/CampoTexto";
 import Desplegable from "@/components/ui/Desplegable";
 import Tocable from "@/components/ui/Tocable";
 import { esEstado } from "@/services/api/errores";
@@ -15,13 +14,13 @@ import ModalAccion from "./components/ModalAccion";
 import Paginacion from "./components/Paginacion";
 import Tabla, { Columna } from "./components/Tabla";
 import TarjetaLista, { ListaTarjetas } from "./components/TarjetaLista";
+import { opcionesDeMes } from "./fechasFiltro";
 import { ESTADOS_PAGO, formatearFecha, formatearNumero, formatearPesos, TonoEstado } from "./formato";
 import { useSuperadmin } from "./SuperadminContext";
 import { useCargar } from "./useCargar";
 import { useCelular } from "./useCelular";
 
 const POR_PAGINA = 25;
-const FORMATO_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 type Filtro = EstadoPago | "todos";
 
@@ -58,7 +57,9 @@ export default function PagosSuperadmin() {
   const celular = useCelular();
   const { token, avisarError } = useSuperadmin();
   const [estado, setEstado] = useState<Filtro>("todos");
-  const [textoMes, setTextoMes] = useState("");
+  // "AAAA-MM" elegido en la lista; "" = todos los meses
+  const [mes, setMes] = useState("");
+  const meses = useMemo(() => opcionesDeMes("America/Bogota"), []);
   const [pagina, setPagina] = useState(1);
   // Pago que se va a re-sincronizar (abre la ventana de confirmación)
   const [elegido, setElegido] = useState<PagoAdmin | null>(null);
@@ -68,11 +69,6 @@ export default function PagosSuperadmin() {
   const [resultado, setResultado] = useState<{ mensaje: string; tono: TonoEstado } | null>(null);
   // Filas ya re-sincronizadas: se muestran con lo que devolvió el backend sin recargar toda la lista
   const [actualizados, setActualizados] = useState<Record<string, PagoAdmin>>({});
-
-  const mesLimpio = textoMes.trim();
-  const mesValido = mesLimpio === "" || FORMATO_MES.test(mesLimpio);
-  // Un mes a medio escribir no filtra: se sigue con el último válido (o sin mes)
-  const mes = mesValido ? mesLimpio : "";
 
   const { datos, cargando, error, recargar } = useCargar(
     (t, signal) => listarPagos(t, { estado: estado === "todos" ? "" : estado, mes, pagina, limite: POR_PAGINA }, signal),
@@ -226,18 +222,16 @@ export default function PagosSuperadmin() {
           }}
           style={celular ? undefined : styles.filtro}
         />
-        <CampoTexto
+        <Desplegable
           etiqueta="Mes"
-          ayuda="Año y mes con el formato AAAA-MM, por ejemplo 2026-11. Vacío muestra todos los meses"
-          placeholder="ej: 2026-11"
-          value={textoMes}
-          onChangeText={(t) => {
-            setTextoMes(t.replace(/[^\d-]/g, "").slice(0, 7));
+          ayuda="Muestra solo los pagos de ese mes. Todos los meses quita el filtro"
+          placeholder="Todos los meses"
+          opciones={meses}
+          valor={mes}
+          onCambiar={(v) => {
+            setMes(v);
             setPagina(1);
           }}
-          error={mesValido ? null : "Escribe el mes como AAAA-MM, por ejemplo 2026-11."}
-          keyboardType="numbers-and-punctuation"
-          autoCapitalize="none"
           style={celular ? undefined : styles.filtro}
         />
       </View>
