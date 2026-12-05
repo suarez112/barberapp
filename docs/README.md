@@ -9,6 +9,6 @@ Léelo solo cuando la tarea lo necesite.
 - [centro-legal.md](centro-legal.md) — Centro legal, "Vigente desde" y reaceptación de documentos. Leer al tocar `features/legal` o el modal de nueva versión.
 - [funciones-panel.md](funciones-panel.md) — Equipo, Planes, Cartera, Agenda, Clientes, Bloqueos, mapa, cancelaciones. Leer al cambiar una función del panel.
 - [superadmin.md](superadmin.md) — panel web del dueño de la plataforma. Leer al tocar `/superadmin`.
-- [pagos-wompi.md](pagos-wompi.md) — pago del plan con Wompi (solo web), ruta de vuelta y cómo probarlo. Leer al tocar `/pagar` o los pagos.
+- [pagos-wompi.md](pagos-wompi.md) — pago del plan y del cargo de un profesional nuevo con Wompi (solo web), ruta de vuelta y cómo probarlo. Leer al tocar `/pagar` o los pagos.
 - [despliegue-render.md](despliegue-render.md) — publicar la web en Render y Cloudflare. Leer al desplegar.
 - `referencias/` y `diseno/` — imagen de referencia de la intro y página principal de diseño.
