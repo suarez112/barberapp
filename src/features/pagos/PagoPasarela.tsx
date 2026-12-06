@@ -6,7 +6,7 @@ import { Aviso, describirError, registrarCausa } from "@/services/api/errores";
 import { ApiError, esCancelada } from "@/services/api/http";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { formatearPesos } from "@/utils/formato";
-import { Redirect, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -27,6 +27,10 @@ import { useSesionLista } from "../sesion/RestaurarSesionProvider";
 import { usePersonal } from "../sesion/usePersonal";
 import { crearOrden } from "./api";
 import AvisoModoPrueba from "./AvisoModoPrueba";
+import PanelEsperaPago from "./PanelEsperaPago";
+import { abrirPestanaPago, cerrarPestana, llevarAPasarela } from "./pestanaPago";
+import { useEsperaPago } from "./useEsperaPago";
+import { useDestinoPanel } from "../sesion/useDestinoPanel";
 
 const PERIODOS = [
   { id: "mensual", label: "Mensual" },
@@ -87,6 +91,9 @@ export default function PagoPasarela({ modoPrueba }: { modoPrueba: boolean }) {
   );
   const [error, setError] = useState<Aviso | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // Pago abierto en otra pestaña: esta espera el resultado sin perder la sesión
+  const espera = useEsperaPago();
+  const destinoPanel = useDestinoPanel();
 
   const token = personal?.esAdmin ? personal.token : null;
 
@@ -139,6 +146,9 @@ export default function PagoPasarela({ modoPrueba }: { modoPrueba: boolean }) {
 
   const pagar = async () => {
     if (!token || enviando || precio === null) return;
+    // Dentro del toque: la pestaña de la pasarela se abre ya, en blanco (si el navegador la bloquea, se paga
+    // en esta misma pestaña y al volver se pide iniciar sesión)
+    let pestana = abrirPestanaPago();
     setEnviando(true);
     setError(null);
     try {
@@ -167,12 +177,27 @@ export default function PagoPasarela({ modoPrueba }: { modoPrueba: boolean }) {
         setEnviando(false);
         return;
       }
+      if (pestana && llevarAPasarela(pestana, creada.urlPago)) {
+        pestana = null;
+        setEnviando(false);
+        espera.iniciar(creada.referencia);
+        return;
+      }
       window.location.assign(creada.urlPago);
     } catch (e) {
       registrarCausa("Crear orden de pago", e);
       setError(avisoDeOrden(e));
       setEnviando(false);
+    } finally {
+      cerrarPestana(pestana);
     }
+  };
+
+  // Aprobado: el panel lleva al del negocio, que carga el plan nuevo. Si no, solo se cierra.
+  const cerrarEspera = () => {
+    const aprobado = espera.espera?.estado === "aprobado";
+    espera.cerrar();
+    if (aprobado) router.replace(destinoPanel);
   };
 
   const contenido = () => {
@@ -315,6 +340,20 @@ export default function PagoPasarela({ modoPrueba }: { modoPrueba: boolean }) {
         {modoPrueba ? <AvisoModoPrueba /> : null}
         {contenido()}
       </View>
+      <PanelEsperaPago
+        espera={espera.espera}
+        aprobado={{ titulo: "¡Pago aprobado!", mensaje: "Tu plan quedó activo. Al cerrar verás tu panel con el plan nuevo." }}
+        rechazado={{
+          titulo: "Pago rechazado",
+          mensaje: "No se cobró nada y tu plan no cambió. Puedes intentarlo de nuevo: se crea un pago nuevo.",
+        }}
+        onVerificar={espera.verificar}
+        onCerrar={cerrarEspera}
+        onReintentar={() => {
+          espera.cerrar();
+          void pagar();
+        }}
+      />
     </Pantalla>
   );
 }
