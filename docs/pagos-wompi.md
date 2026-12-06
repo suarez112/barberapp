@@ -15,11 +15,20 @@ En Android e iOS no hay precios ni pagos: las pantallas de esta página redirige
 Si agregar a alguien genera cargo proporcional, `POST /api/v1/equipo` responde `estado: "pendiente_pago"` y `pago` con `urlPago`; sin cargo, `estado: "activo"` y `pago: null`.
 
 - La confirmación antes de crear dice el cargo y que el profesional "quedará activo cuando se confirme el pago" (botón "SUMAR Y PAGAR").
-- Con `pago`, Equipo guarda en `localStorage` `pagoProfesional:<referencia>` = nombre (`features/equipo/retornoPago.ts`) y abre `urlPago` (solo `https://`). Wompi vuelve al mismo `/pagar/<referencia>`: con esa marca, `ConfirmarPagoScreen` muestra el resultado del profesional (aprobado, pendiente o rechazado) y "IR A EQUIPO". Sin la marca (otro navegador) se ve el resultado general.
+- Con `pago`, Equipo guarda en `localStorage` `pagoProfesional:<referencia>` = `{"tipo":"profesional"|"atencion","nombre":...}` (las marcas viejas eran solo el nombre) (`features/equipo/retornoPago.ts`) y abre `urlPago` (solo `https://`). Wompi vuelve al mismo `/pagar/<referencia>`: con esa marca, `ConfirmarPagoScreen` muestra el resultado del profesional (aprobado, pendiente o rechazado) y "IR A EQUIPO". Sin la marca (otro navegador) se ve el resultado general.
 - En web la sesión vive en memoria: "IR A EQUIPO" pasa por `/login?volverA=equipo`, que al entrar abre `/admin?pestana=equipo` (o `/panel`). Equipo vuelve a pedir `GET /api/v1/equipo`.
 - Los pendientes llegan al final de `GET /api/v1/equipo` (`pago` sin `urlPago`) y se guardan aparte de los barberos del negocio: no se editan ni aparecen en la agenda. Botones: "PAGAR"/"REINTENTAR" (`POST /equipo/:id/pago`, 404 y 409 recargan la lista) y "CANCELAR INVITACIÓN" (`DELETE /equipo/:id/invitacion`, con confirmación).
 - Los errores muestran el mensaje del servidor; el 503 (pasarela sin configurar) también, y no crea nada: la ventana del formulario queda abierta.
 - En Android e iOS no se habla de dinero: el pendiente dice "Pendiente de activación", sin monto ni botón de pago (solo cancelar).
+
+## Empezar a atender clientes con cargo (atención pendiente de pago)
+
+Si alguien del equipo pasa a atender clientes y eso tiene cargo, `PATCH /api/v1/equipo/:id` con `atiendeClientes: true` y `PUT /api/v1/equipo/yo-atiendo` responden `estado: "atencion_pendiente_pago"`, `atiendeClientes: false` y `pago` con `urlPago` (en "Yo también atiendo", dentro de `perfil`). Sigue activo en el equipo (entra y administra) pero no atiende ni aparece a los clientes.
+
+- La confirmación dice el cargo y que "empezará a atender clientes cuando se confirme el pago" (botón "SUMAR Y PAGAR"). Después se sigue a la pasarela con la marca `tipo: "atencion"`.
+- `GET /api/v1/equipo` y `GET /api/v1/equipo/yo-atiendo` traen la orden sin `urlPago`. Su tarjeta muestra "Atención pendiente de pago" (o "Pago rechazado"), el monto, "PAGAR"/"REINTENTAR" (`POST /equipo/:id/pago`) y "CANCELAR" (`DELETE /equipo/:id/invitacion`, con confirmación: sigue en el equipo sin atender). En el celular: "Pendiente de activación" y solo cancelar.
+- Pasar a empleado a quien no atiende, si empezar a atender tiene cargo, responde 400 y se muestra su mensaje tal cual.
+- `ConfirmarPagoScreen` decide los textos con `tipo` del estado público de la orden (`"plan"` | `"cargo_profesional"`) cuando venga; la marca del navegador queda de respaldo y da el nombre. Con `cargo_profesional` y sin marca se ve un texto general del profesional. Lógica en `features/equipo/pendientes.ts` (pruebas en `atencion.test.mjs`).
 
 Estados de una orden: `pendiente`, `aprobada`, `rechazada` y `anulada`. Ya no hay "Pendiente de verificación" ni `motivoRevision`. Los avisos `pago_aprobado` y `pago_rechazado` ya no llegan, pero los antiguos se siguen mostrando en la campana.
 
