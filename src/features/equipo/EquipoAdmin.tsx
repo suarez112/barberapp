@@ -40,6 +40,9 @@ import {
 import FuncionBloqueada from "../planes/FuncionBloqueada";
 import { useFunciones } from "../planes/funcionesContexto";
 import PlanesModal from "../planes/PlanesModal";
+import PanelEsperaPago from "../pagos/PanelEsperaPago";
+import { abrirPestanaPago, cerrarPestana, llevarAPasarela } from "../pagos/pestanaPago";
+import { useEsperaPago } from "../pagos/useEsperaPago";
 import { useSesion } from "../sesion/SesionProvider";
 import { useAvisarError } from "../sesion/useAvisarError";
 import { Personal } from "../sesion/usePersonal";
@@ -57,7 +60,10 @@ import AtencionPendiente from "./AtencionPendiente";
 import {
   avisoActivacion,
   avisoAtencion,
+  esUrlPagoSegura,
   PagoPendiente,
+  resultadoAtencion,
+  resultadoCargo,
   seCobraAlCrear,
 } from "./pendientes";
 import PrivacidadTelefonos from "./PrivacidadTelefonos";
@@ -70,6 +76,29 @@ const ROLES = [
   { valor: "admin", etiqueta: "Administrador" },
   { valor: "empleado", etiqueta: "Empleado" },
 ] as const;
+
+// Cargo de un profesional que se paga en la pasarela: uno nuevo o la atención de alguien del equipo
+type CargoEnPago = { id: string; nombre: string; tipo: TipoPasarela; esYo: boolean };
+
+// Textos del panel de espera cuando el pago termina
+const textosEspera = (c: CargoEnPago | null) => {
+  if (!c) return { aprobado: { titulo: "", mensaje: "" }, rechazado: { titulo: "", mensaje: "" } };
+  const nombre = c.esYo ? "Tú" : c.nombre;
+  const aprobado =
+    c.tipo === "atencion"
+      ? c.esYo
+        ? { titulo: "¡Pago aprobado!", mensaje: "Ya atiendes clientes." }
+        : resultadoAtencion("aprobado", nombre)
+      : resultadoCargo("aprobado", nombre);
+  const sigue =
+    c.tipo === "atencion"
+      ? `${c.esYo ? "Sigues" : `${c.nombre} sigue`} en el equipo sin atender clientes`
+      : `${c.nombre} sigue pendiente de pago`;
+  return {
+    aprobado,
+    rechazado: { titulo: "Pago rechazado", mensaje: `No se cobró nada. ${sigue}. Puedes reintentar el pago o cancelarlo.` },
+  };
+};
 
 // Igual que el backend: un empleado atiende clientes por defecto; un administrador no
 const atiendePorDefecto = (rol: RolEquipo) => rol === "empleado";
@@ -174,6 +203,14 @@ export default function EquipoAdmin({
   );
   // Integrante pendiente con una acción en curso (pagar o cancelar)
   const [ocupadoId, setOcupadoId] = useState<string | null>(null);
+  // Cargo que se está pagando en otra pestaña: esta espera el resultado. Si se aprueba, el equipo se
+  // vuelve a consultar para mostrar a la persona activa o atendiendo clientes.
+  const [cargoEnPago, setCargoEnPago] = useState<CargoEnPago | null>(null);
+  const espera = useEsperaPago((estado) => {
+    equipo.recargar();
+    if (cargoEnPago?.esYo) yo.reintentar();
+    if (estado === "aprobado") onEquipoCambiado?.();
+  });
   // Los demás, con quien usa la app (un integrante administrador) primero
   const otros = barberos
     .filter((b) => b.id !== miPerfilId)
@@ -253,6 +290,8 @@ export default function EquipoAdmin({
       return;
     }
 
+    // Pestaña de la pasarela abierta al confirmar el cobro; si al final no se usa, se cierra
+    let pestana: Window | null = null;
     // Antes de guardar: si suma un profesional al cobro, mostrar cuánto; si lo quita, avisar que no hay reembolso
     const sumaCobro =
       campos.atiendeClientes &&
@@ -281,6 +320,8 @@ ${cobro}${activacion ? `\n${activacion}` : ""}`,
           : "SUMAR Y GUARDAR",
       });
       if (!ok) return;
+      // Dentro del toque de "SUMAR Y PAGAR": la pestaña de la pasarela se abre ya, en blanco
+      if (seCobraAlCrear(proximo)) pestana = abrirPestanaPago();
     } else if (restaCobro) {
       const ok = await confirmar({
         titulo: "Dejar de cobrar a este profesional",
@@ -320,7 +361,8 @@ ${AVISO_SIN_REEMBOLSO}`,
         // Pidió atender clientes y eso tiene cargo: sigue sin atender hasta que se pague
         if (pago && sumaCobro) {
           cerrar();
-          seguirConAtencion(profesional.nombre, pago, false);
+          seguirConAtencion(profesional.id, profesional.nombre, pago, false, pestana);
+          pestana = null;
           return;
         }
         avisar(
@@ -336,7 +378,8 @@ ${AVISO_SIN_REEMBOLSO}`,
           const nuevo = creado.profesional;
           equipo.setPendientes((prev) => [...prev, nuevo]);
           cerrar();
-          irAPagar(nuevo.nombre, nuevo.pago, "profesional");
+          irAPagar({ id: nuevo.id, nombre: nuevo.nombre, tipo: "profesional", esYo: false }, nuevo.pago, pestana);
+          pestana = null;
           return;
         }
         const nuevo = creado.profesional;
@@ -357,6 +400,8 @@ ${AVISO_SIN_REEMBOLSO}`,
         titulo: "No se pudo guardar",
         tituloConflicto: "Usuario en uso",
       });
+    } finally {
+      cerrarPestana(pestana);
     }
   };
 
@@ -380,15 +425,19 @@ ${AVISO_SIN_REEMBOLSO}`,
   };
 
   // Sigue a la pasarela con la orden del cargo (de un profesional nuevo o de la atención de alguien del equipo).
-  // Al volver, /pagar/<referencia> muestra el resultado. En el celular no se paga: queda pendiente hasta que se
-  // pague desde la web.
+  // En la web se abre en otra pestaña (pestana, abierta en blanco dentro del toque) y esta espera el resultado
+  // sin perder la sesión. Si el navegador bloqueó la pestaña, se va en esta misma: al volver,
+  // /pagar/<referencia> muestra el resultado y pide iniciar sesión. En el celular no se paga: queda pendiente
+  // hasta que se pague desde la web.
   const irAPagar = (
-    nombre: string,
+    cargo: CargoEnPago,
     pago: { referencia: string; urlPago?: string },
-    tipo: TipoPasarela,
+    pestana: Window | null,
   ) => {
-    const atencion = tipo === "atencion";
+    const { nombre } = cargo;
+    const atencion = cargo.tipo === "atencion";
     if (!PAGOS_EN_APP) {
+      cerrarPestana(pestana);
       avisar(
         "Pendiente de activación",
         atencion
@@ -398,7 +447,13 @@ ${AVISO_SIN_REEMBOLSO}`,
       );
       return;
     }
-    if (!seguirAPasarela(pago.referencia, pago.urlPago, tipo, nombre)) {
+    if (esUrlPagoSegura(pago.urlPago) && pestana && llevarAPasarela(pestana, pago.urlPago)) {
+      setCargoEnPago(cargo);
+      espera.iniciar(pago.referencia);
+      return;
+    }
+    cerrarPestana(pestana);
+    if (!seguirAPasarela(pago.referencia, pago.urlPago, cargo.tipo, nombre)) {
       avisar(
         "No se pudo iniciar el pago",
         `La dirección de la pasarela de pago no es segura. No se cobró nada. ${
@@ -414,14 +469,17 @@ ${AVISO_SIN_REEMBOLSO}`,
   // Después de pedir atender clientes con cargo: a la pasarela si la orden está para pagar; si no (p. ej. su
   // pago anterior fue rechazado), se avisa que siga desde la lista del equipo
   const seguirConAtencion = (
+    id: string,
     nombre: string,
     pago: PagoPendiente,
     esYo: boolean,
+    pestana: Window | null,
   ) => {
     if (pago.urlPago || !PAGOS_EN_APP) {
-      irAPagar(nombre, pago, "atencion");
+      irAPagar({ id, nombre, tipo: "atencion", esYo }, pago, pestana);
       return;
     }
+    cerrarPestana(pestana);
     avisar(
       "Atención pendiente de pago",
       `${esYo ? "Sigues" : `${nombre} sigue`} sin atender clientes: en la lista del equipo puedes pagar o cancelar el cargo.`,
@@ -429,27 +487,33 @@ ${AVISO_SIN_REEMBOLSO}`,
     );
   };
 
-  // Pagar o reintentar el cargo de alguien del equipo que pidió atender clientes. 404 (ya no tiene pago
-  // pendiente) y 409 (ya se aprobó) traen su motivo; se vuelve a consultar para mostrar el estado real.
-  const pagarAtencion = async (id: string, nombre: string, esYo: boolean) => {
+  // Pagar o reintentar el cargo de un pendiente o de alguien del equipo que pidió atender clientes. 404 (ya no
+  // tiene pago pendiente) y 409 (ya se aprobó) traen su motivo; se vuelve a consultar para mostrar el estado
+  // real. La pestaña de la pasarela se abre antes de esperar al backend, dentro del toque.
+  const pagarCargo = async (cargo: CargoEnPago) => {
     if (ocupadoId) return;
-    setOcupadoId(id);
+    const pestana = PAGOS_EN_APP ? abrirPestanaPago() : null;
+    setOcupadoId(cargo.id);
     try {
-      const { pago } = await pagarCargoProfesional(token, id);
-      irAPagar(nombre, pago, "atencion");
+      const { pago } = await pagarCargoProfesional(token, cargo.id);
+      irAPagar(cargo, pago, pestana);
     } catch (e) {
+      cerrarPestana(pestana);
       avisarErrorPago(e, {
         titulo: "No se pudo iniciar el pago",
         tituloConflicto: "Pago ya aprobado",
       });
       if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
         equipo.recargar();
-        if (esYo) yo.reintentar();
+        if (cargo.esYo) yo.reintentar();
       }
     } finally {
       setOcupadoId(null);
     }
   };
+
+  const pagarAtencion = (id: string, nombre: string, esYo: boolean) =>
+    pagarCargo({ id, nombre, tipo: "atencion", esYo });
 
   // Cancela el pago pendiente: sigue en el equipo sin atender clientes
   const cancelarAtencion = async (id: string, nombre: string, esYo: boolean) => {
@@ -494,26 +558,8 @@ ${AVISO_SIN_REEMBOLSO}`,
     }
   };
 
-  // Pagar o reintentar el cargo de un pendiente. 404 (ya no tiene pago pendiente) y 409 (ya se aprobó)
-  // traen su motivo; la lista se vuelve a consultar para mostrar el estado real.
-  const pagarPendiente = async (p: ProfesionalPendiente) => {
-    if (ocupadoId) return;
-    setOcupadoId(p.id);
-    try {
-      const { pago } = await pagarCargoProfesional(token, p.id);
-      irAPagar(p.nombre, pago, "profesional");
-    } catch (e) {
-      avisarErrorPago(e, {
-        titulo: "No se pudo iniciar el pago",
-        tituloConflicto: "Pago ya aprobado",
-      });
-      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
-        equipo.recargar();
-      }
-    } finally {
-      setOcupadoId(null);
-    }
-  };
+  const pagarPendiente = (p: ProfesionalPendiente) =>
+    pagarCargo({ id: p.id, nombre: p.nombre, tipo: "profesional", esYo: false });
 
   const cancelarPendiente = async (p: ProfesionalPendiente) => {
     if (ocupadoId) return;
@@ -576,6 +622,8 @@ ${AVISO_SIN_REEMBOLSO}`,
     }
 
     const cambiaAtiende = campos.atiendeClientes !== atiendoYo;
+    // Pestaña de la pasarela abierta al confirmar el cobro; si al final no se usa, se cierra
+    let pestana: Window | null = null;
     if (cambiaAtiende && !campos.atiendeClientes) {
       const ok = await confirmar({
         titulo: "Dejar de atender clientes",
@@ -601,6 +649,8 @@ ${cobro}${atencion ? `\n${atencion}` : ""}`,
           : "SUMAR Y GUARDAR",
       });
       if (!ok) return;
+      // Dentro del toque de "SUMAR Y PAGAR": la pestaña de la pasarela se abre ya, en blanco
+      if (seCobraAlCrear(proximo)) pestana = abrirPestanaPago();
     }
 
     try {
@@ -640,7 +690,8 @@ ${cobro}${atencion ? `\n${atencion}` : ""}`,
       }
       if (pagoAtencion && perfil) {
         cerrar();
-        seguirConAtencion(perfil.nombre, pagoAtencion, true);
+        seguirConAtencion(perfil.id, perfil.nombre, pagoAtencion, true, pestana);
+        pestana = null;
         return;
       }
       avisar(
@@ -662,6 +713,8 @@ ${cobro}${atencion ? `\n${atencion}` : ""}`,
         titulo: "No se pudo guardar",
         tituloConflicto: "No se pudo activar",
       });
+    } finally {
+      cerrarPestana(pestana);
     }
   };
 
@@ -782,6 +835,28 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
         ayuda="Abre una ventana para agregar a alguien al equipo"
         onPress={alternar}
         style={styles.nuevo}
+      />
+
+      {/* Pago en otra pestaña: esta espera el resultado */}
+      <PanelEsperaPago
+        espera={espera.espera}
+        {...textosEspera(cargoEnPago)}
+        onVerificar={espera.verificar}
+        onCerrar={() => {
+          // Si canceló la espera, la lista muestra el estado real del pago
+          if (espera.espera?.estado !== "aprobado" && espera.espera?.estado !== "rechazado") equipo.recargar();
+          espera.cerrar();
+          setCargoEnPago(null);
+        }}
+        onReintentar={
+          cargoEnPago
+            ? () => {
+                const cargo = cargoEnPago;
+                espera.cerrar();
+                void pagarCargo(cargo);
+              }
+            : undefined
+        }
       />
 
       {/* Crear y editar en una ventana: la lista de abajo no se mueve */}

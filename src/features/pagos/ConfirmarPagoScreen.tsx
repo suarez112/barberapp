@@ -8,6 +8,7 @@ import { esCancelada } from "@/services/api/http";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { consultarEstadoPago, ResultadoPago } from "./api";
 import AvisoModoPrueba from "./AvisoModoPrueba";
+import { avisarRegreso } from "./canalPago";
 import { useDestinoPanel } from "../sesion/useDestinoPanel";
 import { useConfiguracionPagos } from "./useConfiguracionPagos";
 import { elegirResultado, textosResultado } from "../equipo/pendientes";
@@ -35,6 +36,23 @@ export default function ConfirmarPagoScreen() {
   // trae el estado público de la orden manda; sin él, decide la marca.
   const [marca] = useState(() => (referencia ? leerPagoProfesional(String(referencia)) : null));
   const cargo = elegirResultado(resultado?.tipo, marca);
+  // ¿Sigue abierta la pestaña de la app que abrió este pago? Entonces ella muestra el resultado (con la sesión
+  // intacta) y esta solo ofrece cerrarse. Si no responde, queda el camino de siempre (iniciar sesión).
+  const [conOriginal, setConOriginal] = useState(false);
+  const estadoFinal = resultado?.estado;
+
+  // Avisa a la pestaña original al llegar y otra vez cuando aquí se conoce el resultado (solo la referencia y el
+  // id de la transacción: ella vuelve a consultar al backend)
+  useEffect(() => {
+    if (Platform.OS !== "web" || !referencia) return;
+    let vigente = true;
+    void avisarRegreso(String(referencia), id ? String(id) : null).then((abierta) => {
+      if (vigente && abierta) setConOriginal(true);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [referencia, id, estadoFinal]);
 
   useEffect(() => {
     if (!referencia) return;
@@ -78,6 +96,29 @@ export default function ConfirmarPagoScreen() {
     destinoPanel === "/admin" || destinoPanel === "/panel"
       ? router.replace({ pathname: destinoPanel, params: { pestana: "equipo" } })
       : router.replace({ pathname: "/login", params: { volverA: "equipo" } });
+
+  // Funciona porque la pestaña la abrió la app; si el navegador no la deja cerrar, queda el texto
+  const cerrarEstaPestana = () => {
+    try {
+      window.close();
+    } catch {
+      // Se cierra a mano
+    }
+  };
+
+  const cierre = (
+    <>
+      <Text style={[styles.texto, { color: colors.textSecondary }]}>
+        Ya puedes cerrar esta pestaña y volver a la app.
+      </Text>
+      <Boton
+        titulo="CERRAR ESTA PESTAÑA"
+        ayuda="Cierra esta pestaña; el resultado también se ve en la pestaña de la app"
+        onPress={cerrarEstaPestana}
+        style={styles.boton}
+      />
+    </>
+  );
 
   const contenido = () => {
     if (error) {
@@ -127,13 +168,17 @@ export default function ConfirmarPagoScreen() {
           {resultado.estado === "pendiente" && !esperando ? (
             <Boton titulo="CONSULTAR DE NUEVO" ayuda="Vuelve a consultar el estado del pago" onPress={reintentar} style={styles.boton} />
           ) : null}
-          <Boton
-            titulo="IR A EQUIPO"
-            ayuda="Abre el equipo de tu negocio con el estado actualizado; te pedirá iniciar sesión si hace falta"
-            variante={resultado.estado === "pendiente" && !esperando ? "secundario" : "primario"}
-            onPress={irAEquipo}
-            style={styles.boton}
-          />
+          {conOriginal ? (
+            cierre
+          ) : (
+            <Boton
+              titulo="IR A EQUIPO"
+              ayuda="Abre el equipo de tu negocio con el estado actualizado; te pedirá iniciar sesión si hace falta"
+              variante={resultado.estado === "pendiente" && !esperando ? "secundario" : "primario"}
+              onPress={irAEquipo}
+              style={styles.boton}
+            />
+          )}
         </View>
       );
     }
@@ -149,7 +194,11 @@ export default function ConfirmarPagoScreen() {
             {resultado.vencimiento ? ` hasta el ${resultado.vencimiento}` : ""}.
           </Text>
           <Text style={[styles.nota, { color: colors.textSecondary }]}>Referencia: {referencia}</Text>
-          <Boton titulo="IR A MI PANEL" ayuda="Abre el panel de tu negocio; te pedirá iniciar sesión" onPress={irAlPanel} style={styles.boton} />
+          {conOriginal ? (
+            cierre
+          ) : (
+            <Boton titulo="IR A MI PANEL" ayuda="Abre el panel de tu negocio; te pedirá iniciar sesión" onPress={irAlPanel} style={styles.boton} />
+          )}
         </View>
       );
     }
@@ -174,6 +223,7 @@ export default function ConfirmarPagoScreen() {
               <Boton titulo="CONSULTAR DE NUEVO" ayuda="Vuelve a consultar el estado del pago" onPress={reintentar} />
             </>
           )}
+          {conOriginal ? cierre : null}
         </View>
       );
     }
@@ -185,7 +235,11 @@ export default function ConfirmarPagoScreen() {
         <Text style={[styles.texto, { color: colors.textSecondary }]}>
           No se cobró nada y tu plan no cambió. Puedes intentarlo de nuevo: se crea un pago nuevo.
         </Text>
-        <Boton titulo="INTENTAR OTRA VEZ" ayuda="Vuelve a la página de pago" onPress={() => router.replace("/pagar")} style={styles.boton} />
+        {conOriginal ? (
+          cierre
+        ) : (
+          <Boton titulo="INTENTAR OTRA VEZ" ayuda="Vuelve a la página de pago" onPress={() => router.replace("/pagar")} style={styles.boton} />
+        )}
       </View>
     );
   };
