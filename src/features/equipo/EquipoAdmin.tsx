@@ -53,9 +53,15 @@ import {
   ProfesionalPendiente,
   subirFotoProfesional,
 } from "./api";
-import { avisoActivacion, seCobraAlCrear } from "./pendientes";
+import AtencionPendiente from "./AtencionPendiente";
+import {
+  avisoActivacion,
+  avisoAtencion,
+  PagoPendiente,
+  seCobraAlCrear,
+} from "./pendientes";
 import PrivacidadTelefonos from "./PrivacidadTelefonos";
-import { seguirAPasarela } from "./retornoPago";
+import { seguirAPasarela, TipoPasarela } from "./retornoPago";
 import TarjetaPendiente from "./TarjetaPendiente";
 import { usePendientes } from "./usePendientes";
 import { useYoAtiendo } from "./useYoAtiendo";
@@ -261,18 +267,18 @@ export default function EquipoAdmin({
       // El backend calcula el cargo (/funciones); sin ese dato no se muestra ningún monto
       const proximo = datosFunciones?.proximoProfesional;
       const cobro = textoCargoNuevo(proximo);
-      // Al crear con cargo, el integrante queda pendiente hasta que se apruebe el pago
+      // Con cargo: al crear, el integrante queda pendiente hasta que se apruebe el pago; al editar, sigue en el
+      // equipo y empieza a atender cuando se apruebe
       const activacion = enEdicion
-        ? ""
+        ? avisoAtencion(campos.nombre.trim(), proximo)
         : avisoActivacion(campos.nombre.trim(), proximo);
       const ok = await confirmar({
         titulo: "Sumar un profesional a tu cobro",
         mensaje: `${campos.nombre.trim()} atenderá clientes y cuenta como un profesional más.
 ${cobro}${activacion ? `\n${activacion}` : ""}`,
-        textoAceptar:
-          !enEdicion && seCobraAlCrear(proximo)
-            ? "SUMAR Y PAGAR"
-            : "SUMAR Y GUARDAR",
+        textoAceptar: seCobraAlCrear(proximo)
+          ? "SUMAR Y PAGAR"
+          : "SUMAR Y GUARDAR",
       });
       if (!ok) return;
     } else if (restaCobro) {
@@ -304,7 +310,19 @@ ${AVISO_SIN_REEMBOLSO}`,
 
     try {
       if (enEdicion) {
-        reemplazar(await actualizarProfesional(token, enEdicion.id, datos));
+        const { profesional, pago } = await actualizarProfesional(
+          token,
+          enEdicion.id,
+          datos,
+        );
+        reemplazar(profesional);
+        equipo.cambiarAtencion(profesional.id, pago);
+        // Pidió atender clientes y eso tiene cargo: sigue sin atender hasta que se pague
+        if (pago && sumaCobro) {
+          cerrar();
+          seguirConAtencion(profesional.nombre, pago, false);
+          return;
+        }
         avisar(
           "¡Actualizado!",
           `Los datos de "${datos.nombre}" han sido guardados.`,
@@ -318,7 +336,7 @@ ${AVISO_SIN_REEMBOLSO}`,
           const nuevo = creado.profesional;
           equipo.setPendientes((prev) => [...prev, nuevo]);
           cerrar();
-          irAPagar(nuevo, nuevo.pago);
+          irAPagar(nuevo.nombre, nuevo.pago, "profesional");
           return;
         }
         const nuevo = creado.profesional;
@@ -361,26 +379,118 @@ ${AVISO_SIN_REEMBOLSO}`,
     avisarError(e, opciones);
   };
 
-  // Sigue a la pasarela con la orden del cargo. Al volver, /pagar/<referencia> muestra el resultado.
-  // En el celular no se paga: el integrante queda pendiente hasta que se pague desde la web.
+  // Sigue a la pasarela con la orden del cargo (de un profesional nuevo o de la atención de alguien del equipo).
+  // Al volver, /pagar/<referencia> muestra el resultado. En el celular no se paga: queda pendiente hasta que se
+  // pague desde la web.
   const irAPagar = (
-    p: ProfesionalPendiente,
+    nombre: string,
     pago: { referencia: string; urlPago?: string },
+    tipo: TipoPasarela,
   ) => {
+    const atencion = tipo === "atencion";
     if (!PAGOS_EN_APP) {
       avisar(
         "Pendiente de activación",
-        `${p.nombre} quedará activo cuando se complete su activación desde la versión web.`,
+        atencion
+          ? `${nombre} empezará a atender clientes cuando se complete su activación desde la versión web.`
+          : `${nombre} quedará activo cuando se complete su activación desde la versión web.`,
         "aviso",
       );
       return;
     }
-    if (!seguirAPasarela(pago.referencia, pago.urlPago, p.nombre)) {
+    if (!seguirAPasarela(pago.referencia, pago.urlPago, tipo, nombre)) {
       avisar(
         "No se pudo iniciar el pago",
-        `La dirección de la pasarela de pago no es segura. No se cobró nada. ${p.nombre} quedó pendiente de pago: puedes pagar desde la lista del equipo más tarde.`,
+        `La dirección de la pasarela de pago no es segura. No se cobró nada. ${
+          atencion
+            ? `${nombre} sigue sin atender clientes`
+            : `${nombre} quedó pendiente de pago`
+        }: puedes pagar desde la lista del equipo más tarde.`,
         "error",
       );
+    }
+  };
+
+  // Después de pedir atender clientes con cargo: a la pasarela si la orden está para pagar; si no (p. ej. su
+  // pago anterior fue rechazado), se avisa que siga desde la lista del equipo
+  const seguirConAtencion = (
+    nombre: string,
+    pago: PagoPendiente,
+    esYo: boolean,
+  ) => {
+    if (pago.urlPago || !PAGOS_EN_APP) {
+      irAPagar(nombre, pago, "atencion");
+      return;
+    }
+    avisar(
+      "Atención pendiente de pago",
+      `${esYo ? "Sigues" : `${nombre} sigue`} sin atender clientes: en la lista del equipo puedes pagar o cancelar el cargo.`,
+      "aviso",
+    );
+  };
+
+  // Pagar o reintentar el cargo de alguien del equipo que pidió atender clientes. 404 (ya no tiene pago
+  // pendiente) y 409 (ya se aprobó) traen su motivo; se vuelve a consultar para mostrar el estado real.
+  const pagarAtencion = async (id: string, nombre: string, esYo: boolean) => {
+    if (ocupadoId) return;
+    setOcupadoId(id);
+    try {
+      const { pago } = await pagarCargoProfesional(token, id);
+      irAPagar(nombre, pago, "atencion");
+    } catch (e) {
+      avisarErrorPago(e, {
+        titulo: "No se pudo iniciar el pago",
+        tituloConflicto: "Pago ya aprobado",
+      });
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
+        equipo.recargar();
+        if (esYo) yo.reintentar();
+      }
+    } finally {
+      setOcupadoId(null);
+    }
+  };
+
+  // Cancela el pago pendiente: sigue en el equipo sin atender clientes
+  const cancelarAtencion = async (id: string, nombre: string, esYo: boolean) => {
+    if (ocupadoId) return;
+    const ok = await confirmar({
+      titulo: "Cancelar el pago",
+      mensaje: `¿Deseas cancelar el pago para que ${
+        esYo ? "atiendas" : `${nombre} atienda`
+      } clientes? ${esYo ? "Seguirás" : "Seguirá"} en el equipo sin atender clientes.${
+        PAGOS_EN_APP
+          ? "\nSi ya pagaste y el pago está en proceso, espera a que se confirme antes de cancelar."
+          : ""
+      }`,
+      textoAceptar: "CANCELAR PAGO",
+      textoCancelar: "VOLVER",
+      destructivo: true,
+    });
+    if (!ok) return;
+    setOcupadoId(id);
+    try {
+      await cancelarInvitacion(token, id);
+      equipo.cambiarAtencion(id, null);
+      // El backend puede desactivar el perfil de "Yo también atiendo": se consulta de nuevo
+      if (esYo) yo.reintentar();
+      onEquipoCambiado?.();
+      avisar(
+        "Pago cancelado",
+        `${esYo ? "Sigues" : `${nombre} sigue`} en el equipo sin atender clientes.`,
+        "exito",
+      );
+    } catch (e) {
+      avisarError(e, {
+        titulo: "No se pudo cancelar",
+        tituloConflicto: "Ya atiende clientes",
+      });
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
+        equipo.recargar();
+        if (esYo) yo.reintentar();
+      }
+    } finally {
+      setOcupadoId(null);
     }
   };
 
@@ -391,7 +501,7 @@ ${AVISO_SIN_REEMBOLSO}`,
     setOcupadoId(p.id);
     try {
       const { pago } = await pagarCargoProfesional(token, p.id);
-      irAPagar(p, pago);
+      irAPagar(p.nombre, pago, "profesional");
     } catch (e) {
       avisarErrorPago(e, {
         titulo: "No se pudo iniciar el pago",
@@ -478,22 +588,30 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`.trim(),
       if (!ok) return;
     } else if (cambiaAtiende && PAGOS_EN_APP) {
       // El backend calcula el cargo (/funciones); sin ese dato no se muestra ningún monto
-      const cobro = textoCargoNuevo(datosFunciones?.proximoProfesional);
+      const proximo = datosFunciones?.proximoProfesional;
+      const cobro = textoCargoNuevo(proximo);
+      // Con cargo, empieza a atender cuando se apruebe el pago
+      const atencion = avisoAtencion("Tú", proximo);
       const ok = await confirmar({
         titulo: "Sumar un profesional a tu cobro",
         mensaje: `Atender clientes tú también cuenta como un profesional más.
-${cobro}`,
-        textoAceptar: "SUMAR Y GUARDAR",
+${cobro}${atencion ? `\n${atencion}` : ""}`,
+        textoAceptar: seCobraAlCrear(proximo)
+          ? "SUMAR Y PAGAR"
+          : "SUMAR Y GUARDAR",
       });
       if (!ok) return;
     }
 
     try {
       let perfil = miPerfil;
+      // Orden de la atención pendiente si pidió atender y eso tiene cargo
+      let pagoAtencion: PagoPendiente | null = null;
       if (cambiaAtiende) {
         const estado = await cambiarYoAtiendo(token, campos.atiendeClientes);
         yo.setEstado(estado);
         perfil = estado.perfil;
+        if (campos.atiendeClientes) pagoAtencion = estado.pago;
         if (perfil) reflejar(perfil);
         onEquipoCambiado?.();
       }
@@ -511,7 +629,7 @@ ${cobro}`,
             : {}),
         };
         if (Object.keys(datos).length > 0) {
-          const actualizado = await actualizarProfesional(
+          const { profesional: actualizado } = await actualizarProfesional(
             token,
             perfil.id,
             datos,
@@ -519,6 +637,11 @@ ${cobro}`,
           reflejar(actualizado);
           yo.setEstado((e) => (e ? { ...e, perfil: actualizado } : e));
         }
+      }
+      if (pagoAtencion && perfil) {
+        cerrar();
+        seguirConAtencion(perfil.nombre, pagoAtencion, true);
+        return;
       }
       avisar(
         "¡Actualizado!",
@@ -998,6 +1121,21 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                         : ""}
                     </Text>
                   ) : null}
+                  {miPerfil && yo.estado.pago ? (
+                    <AtencionPendiente
+                      nombre={miPerfil.nombre}
+                      esYo
+                      pago={yo.estado.pago}
+                      pagosEnApp={PAGOS_EN_APP}
+                      ocupado={ocupadoId !== null}
+                      onPagar={() =>
+                        pagarAtencion(miPerfil.id, miPerfil.nombre, true)
+                      }
+                      onCancelar={() =>
+                        cancelarAtencion(miPerfil.id, miPerfil.nombre, true)
+                      }
+                    />
+                  ) : null}
                 </>
               )}
             </View>
@@ -1061,6 +1199,19 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                 <Text style={[styles.usuario, { color: colors.textSecondary }]}>
                   Usuario: {b.usuario}
                 </Text>
+              ) : null}
+              {equipo.atenciones[b.id] ? (
+                <AtencionPendiente
+                  nombre={b.nombre}
+                  esYo={soyYo(b.id)}
+                  pago={equipo.atenciones[b.id]}
+                  pagosEnApp={PAGOS_EN_APP}
+                  ocupado={ocupadoId !== null}
+                  onPagar={() => pagarAtencion(b.id, b.nombre, soyYo(b.id))}
+                  onCancelar={() =>
+                    cancelarAtencion(b.id, b.nombre, soyYo(b.id))
+                  }
+                />
               ) : null}
             </View>
 

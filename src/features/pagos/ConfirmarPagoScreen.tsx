@@ -10,7 +10,7 @@ import { consultarEstadoPago, ResultadoPago } from "./api";
 import AvisoModoPrueba from "./AvisoModoPrueba";
 import { useDestinoPanel } from "../sesion/useDestinoPanel";
 import { useConfiguracionPagos } from "./useConfiguracionPagos";
-import { resultadoCargo } from "../equipo/pendientes";
+import { elegirResultado, textosResultado } from "../equipo/pendientes";
 import { leerPagoProfesional } from "../equipo/retornoPago";
 
 // Esperas (ms) entre consultas automáticas mientras el pago sigue pendiente: unos 50 s en total.
@@ -31,9 +31,10 @@ export default function ConfirmarPagoScreen() {
   // Consultas automáticas ya hechas y si todavía se espera otra
   const automaticas = useRef(0);
   const [esperando, setEsperando] = useState(false);
-  // Nombre del profesional si este pago era su cargo (lo guardó Equipo antes de ir a la pasarela);
-  // null si es el pago del plan
-  const [profesional] = useState(() => (referencia ? leerPagoProfesional(String(referencia)) : null));
+  // Marca que guardó Equipo antes de ir a la pasarela (tipo de cargo y nombre); null si no la hay. El tipo que
+  // trae el estado público de la orden manda; sin él, decide la marca.
+  const [marca] = useState(() => (referencia ? leerPagoProfesional(String(referencia)) : null));
+  const cargo = elegirResultado(resultado?.tipo, marca);
 
   useEffect(() => {
     if (!referencia) return;
@@ -99,8 +100,8 @@ export default function ConfirmarPagoScreen() {
       );
     }
 
-    if (profesional) {
-      const textos = resultadoCargo(resultado.estado, profesional);
+    if (cargo) {
+      const textos = textosResultado(resultado.estado, cargo);
       const color =
         resultado.estado === "aprobado"
           ? colors.exitoTexto
@@ -190,7 +191,7 @@ export default function ConfirmarPagoScreen() {
   };
 
   return (
-    <Pantalla cabecera={{ onVolver: profesional ? irAEquipo : irAlPanel }}>
+    <Pantalla cabecera={{ onVolver: cargo ? irAEquipo : irAlPanel }}>
       <View style={styles.pagina}>
         <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
           Resultado del pago
