@@ -71,6 +71,16 @@ import { seguirAPasarela, TipoPasarela } from "./retornoPago";
 import TarjetaPendiente from "./TarjetaPendiente";
 import { usePendientes } from "./usePendientes";
 import { useYoAtiendo } from "./useYoAtiendo";
+import {
+  CampoEquipo,
+  campoDelError,
+  erroresIntegrante,
+  erroresMiPerfil,
+  ESPECIALIDAD_MAX,
+  NOMBRE_MAX,
+  porcentajeDe,
+  USUARIO_MAX,
+} from "./validacion";
 
 const ROLES = [
   { valor: "admin", etiqueta: "Administrador" },
@@ -265,25 +275,13 @@ export default function EquipoAdmin({
 
   const validarYGuardar = async () => {
     const clave = campos.clave.trim();
-    const pct = campos.porcentaje.trim()
-      ? Number(campos.porcentaje)
-      : PORCENTAJE_POR_DEFECTO;
-    const nuevos = {
-      ...(!campos.nombre.trim()
-        ? { nombre: "Escribe el nombre del integrante." }
-        : {}),
-      ...(!campos.usuario.trim()
-        ? { usuario: "Escribe el usuario con el que entrará a la app." }
-        : {}),
-      ...(!enEdicion && !clave
-        ? { clave: "Escribe una contraseña nueva." }
-        : clave && !claveValida(clave)
-          ? { clave: MENSAJE_CLAVE }
-          : {}),
-      ...(puedeComisiones && (isNaN(pct) || pct < 0 || pct > 100)
-        ? { porcentaje: "Escribe un número de 0 a 100, por ejemplo 50." }
-        : {}),
-    };
+    const pct = porcentajeDe(campos.porcentaje, PORCENTAJE_POR_DEFECTO);
+    const nuevos = erroresIntegrante(campos, {
+      enEdicion: !!enEdicion,
+      conComision: puedeComisiones,
+      porcentajePorDefecto: PORCENTAJE_POR_DEFECTO,
+      clave: { valida: claveValida, mensaje: MENSAJE_CLAVE },
+    });
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0) {
       foco.enfocarPrimero();
@@ -396,6 +394,7 @@ ${AVISO_SIN_REEMBOLSO}`,
         avisarEquipoLleno((e as ApiError).message);
         return;
       }
+      if (errorEnSuCampo(e, ["nombre", "usuario", "clave", "especialidad", "porcentaje"])) return;
       avisarErrorPago(e, {
         titulo: "No se pudo guardar",
         tituloConflicto: "Usuario en uso",
@@ -602,18 +601,12 @@ ${AVISO_SIN_REEMBOLSO}`,
   // ajusta el cobro) y nombre, especialidad y comisión por PATCH /equipo/:id
   const guardarMiPerfil = async () => {
     const conPerfil = !!miPerfil || campos.atiendeClientes;
-    const pct = campos.porcentaje.trim()
-      ? Number(campos.porcentaje)
-      : PORCENTAJE_POR_DEFECTO;
+    const pct = porcentajeDe(campos.porcentaje, PORCENTAJE_POR_DEFECTO);
     const nuevos = conPerfil
-      ? {
-          ...(!campos.nombre.trim()
-            ? { nombre: "Escribe tu nombre como lo verán tus clientes." }
-            : {}),
-          ...(puedeComisiones && (isNaN(pct) || pct < 0 || pct > 100)
-            ? { porcentaje: "Escribe un número de 0 a 100, por ejemplo 50." }
-            : {}),
-        }
+      ? erroresMiPerfil(campos, {
+          conComision: puedeComisiones,
+          porcentajePorDefecto: PORCENTAJE_POR_DEFECTO,
+        })
       : {};
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0) {
@@ -709,6 +702,7 @@ ${cobro}${atencion ? `\n${atencion}` : ""}`,
         avisarEquipoLleno((e as ApiError).message);
         return;
       }
+      if (errorEnSuCampo(e, ["nombre", "especialidad", "porcentaje"])) return;
       avisarError(e, {
         titulo: "No se pudo guardar",
         tituloConflicto: "No se pudo activar",
@@ -716,6 +710,17 @@ ${cobro}${atencion ? `\n${atencion}` : ""}`,
     } finally {
       cerrarPestana(pestana);
     }
+  };
+
+  // Un 400 de validación del backend va debajo de su campo (con el foco ahí) si se sabe cuál es; si
+  // no, false y se muestra la ventana de error
+  const errorEnSuCampo = (e: unknown, visibles: CampoEquipo[]) => {
+    if (!(e instanceof ApiError) || e.status !== 400 || !e.message) return false;
+    const campo = campoDelError(e.message, visibles);
+    if (!campo) return false;
+    setErrores({ [campo]: e.message });
+    foco.enfocarPrimero();
+    return true;
   };
 
   // Mensaje del backend: el negocio ya tiene el máximo de profesionales
@@ -955,7 +960,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
               placeholder="ej: Carlos Gómez"
               autoCapitalize="words"
               autoComplete="off"
-              maxLength={100}
+              maxLength={NOMBRE_MAX}
               value={campos.nombre}
               onChangeText={cambiar("nombre")}
             />
@@ -972,7 +977,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="off"
-                maxLength={50}
+                maxLength={USUARIO_MAX}
                 value={campos.usuario}
                 onChangeText={cambiar("usuario")}
               />
@@ -1068,10 +1073,11 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
             <>
               <CampoTexto
                 etiqueta="Especialidad (opcional)"
+                error={errores.especialidad}
                 ayuda="Lo que mejor hace, se muestra a los clientes"
                 placeholder="ej: Colorimetría · Manicure"
                 autoCapitalize="sentences"
-                maxLength={100}
+                maxLength={ESPECIALIDAD_MAX}
                 value={campos.especialidad}
                 onChangeText={cambiar("especialidad")}
               />
