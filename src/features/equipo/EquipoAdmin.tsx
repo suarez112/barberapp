@@ -57,6 +57,7 @@ import {
   subirFotoProfesional,
 } from "./api";
 import AtencionPendiente from "./AtencionPendiente";
+import { reglasNuevoIntegrante, rolYComisionNuevo } from "./reglasNuevoIntegrante";
 import {
   avisoActivacion,
   avisoAtencion,
@@ -198,6 +199,18 @@ export default function EquipoAdmin({
   const cuentaAdmin = !!personal.esCuentaAdmin;
   const yo = useYoAtiendo(token, cuentaAdmin);
   const [editandoMiPerfil, setEditandoMiPerfil] = useState(false);
+  // Integrante nuevo: rol y comisión salen del nivel que tendría el negocio con él (cambian al mover "Atiende
+  // clientes"). Al editar y en "Mi perfil" se valida contra el nivel actual, como siempre.
+  const esNuevo = !enEdicion && !editandoMiPerfil;
+  const reglasNuevo = reglasNuevoIntegrante(
+    datosFunciones
+      ? { nivelId: datosFunciones.nivel?.id, cobrados: datosFunciones.profesionales?.cobrados }
+      : null,
+    campos.atiendeClientes,
+    { roles: puedeRoles, comisiones: puedeComisiones },
+  );
+  const mostrarRol = esNuevo ? reglasNuevo.puedeAdmin : puedeRoles;
+  const mostrarComision = esNuevo ? reglasNuevo.puedeComision : puedeComisiones;
   const miPerfilId = yo.estado?.barberoId ?? null;
   const miPerfil = miPerfilId
     ? (barberos.find((b) => b.id === miPerfilId) ?? yo.estado?.perfil ?? null)
@@ -278,7 +291,7 @@ export default function EquipoAdmin({
     const pct = porcentajeDe(campos.porcentaje, PORCENTAJE_POR_DEFECTO);
     const nuevos = erroresIntegrante(campos, {
       enEdicion: !!enEdicion,
-      conComision: puedeComisiones,
+      conComision: mostrarComision,
       porcentajePorDefecto: PORCENTAJE_POR_DEFECTO,
       clave: { valida: claveValida, mensaje: MENSAJE_CLAVE },
     });
@@ -335,14 +348,18 @@ ${AVISO_SIN_REEMBOLSO}`,
       nombre: campos.nombre.trim(),
       usuario: campos.usuario.trim().toLowerCase(),
       especialidad: campos.especialidad.trim() || null,
-      ...(puedeComisiones ? { porcentajeGanancia: pct } : {}),
-      // Sin roles todos son empleados; al editar no se toca el rol que ya tenían
-      ...(puedeRoles
-        ? { rol: campos.rol }
-        : enEdicion
-          ? {}
-          : { rol: "empleado" as const }),
-      atiendeClientes: campos.atiendeClientes,
+      ...(enEdicion
+        ? {
+            ...(puedeComisiones ? { porcentajeGanancia: pct } : {}),
+            // Sin roles no se toca el rol que ya tenían
+            ...(puedeRoles ? { rol: campos.rol } : {}),
+            atiendeClientes: campos.atiendeClientes,
+          }
+        : rolYComisionNuevo(reglasNuevo, {
+            rol: campos.rol,
+            atiendeClientes: campos.atiendeClientes,
+            porcentaje: pct,
+          })),
       // Al editar, la contraseña vacía deja la actual
       ...(clave ? { clave } : {}),
     };
@@ -376,6 +393,9 @@ ${AVISO_SIN_REEMBOLSO}`,
           const nuevo = creado.profesional;
           equipo.setPendientes((prev) => [...prev, nuevo]);
           cerrar();
+          if (datos.rol === "admin" || "porcentajeGanancia" in datos) {
+            avisar("Pendiente de pago", "El rol y la comisión se aplican cuando se apruebe el pago", "aviso");
+          }
           irAPagar({ id: nuevo.id, nombre: nuevo.nombre, tipo: "profesional", esYo: false }, nuevo.pago, pestana);
           pestana = null;
           return;
@@ -384,7 +404,7 @@ ${AVISO_SIN_REEMBOLSO}`,
         setBarberos((prev) => [...prev, nuevo]);
         avisar(
           "¡Éxito!",
-          `${nuevo.nombre} registrado${puedeComisiones ? ` con ${nuevo.porcentajeGanancia}% de ganancia` : ""}. Entra con el usuario "${nuevo.usuario}".`,
+          `${nuevo.nombre} registrado${mostrarComision ? ` con ${nuevo.porcentajeGanancia}% de ganancia` : ""}. Entra con el usuario "${nuevo.usuario}".`,
           "exito",
         );
       }
@@ -1000,7 +1020,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                 value={campos.clave}
                 onChangeText={cambiar("clave")}
               />
-              {puedeRoles ? (
+              {mostrarRol ? (
                 <>
                   <Desplegable
                     etiqueta="Rol"
@@ -1014,8 +1034,23 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                     onCambiar={(rol) => {
                       cambiar("rol")(rol);
                       // En un integrante nuevo, el interruptor sigue el valor por defecto del rol
-                      if (!enEdicion)
-                        cambiar("atiendeClientes")(atiendePorDefecto(rol));
+                      if (!enEdicion) {
+                        // Un administrador nuevo no atiende por defecto, salvo que sin atender ya no pueda serlo
+                        const atiende = atiendePorDefecto(rol);
+                        cambiar("atiendeClientes")(
+                          rol === "admin" &&
+                            !atiende &&
+                            !reglasNuevoIntegrante(
+                              datosFunciones
+                                ? { nivelId: datosFunciones.nivel?.id, cobrados: datosFunciones.profesionales?.cobrados }
+                                : null,
+                              false,
+                              { roles: puedeRoles, comisiones: puedeComisiones },
+                            ).puedeAdmin
+                            ? true
+                            : atiende,
+                        );
+                      }
                     }}
                   />
                   <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
@@ -1081,7 +1116,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                 value={campos.especialidad}
                 onChangeText={cambiar("especialidad")}
               />
-              {puedeComisiones ? (
+              {mostrarComision ? (
                 <CampoTexto
                   etiqueta={editandoMiPerfil ? "Tu comisión (%)" : "Comisión (%)"}
                   error={errores.porcentaje}
