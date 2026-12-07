@@ -1096,7 +1096,9 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                   value={campos.porcentaje}
                   onChangeText={cambiar("porcentaje")}
                 />
-              ) : (
+              ) : editandoMiPerfil ? null : (
+                // En "Mi perfil" no se muestra: sin comisiones el negocio tiene un solo profesional
+                // (tú), y la comisión de uno mismo no aplica
                 <FuncionBloqueada
                   funcion="comisiones"
                   nombre="Comisiones y pago a profesionales"
