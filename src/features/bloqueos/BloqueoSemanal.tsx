@@ -14,6 +14,7 @@ import {
   horario24AMinutos,
   minutosAHora,
 } from "@/utils/disponibilidad";
+import { filasDeBloqueos, tramoAlTocar } from "@/utils/horasReserva";
 import { fechaISO, hoyColombiaISO, MESES_CORTOS } from "@/utils/fechas";
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useState } from "react";
@@ -246,14 +247,6 @@ export default function BloqueoSemanal({
   const finNegocio = horario24AMinutos(cierre);
   const hoy = hoyColombiaISO();
 
-  // Las filas siguen el intervalo del negocio, alineado al reloj (con 30: 10:00, 10:30…).
-  // Empieza en la apertura y cada casilla llega hasta la siguiente fila o el cierre.
-  const filas: { ini: number; fin: number }[] = [];
-  for (let t = inicioNegocio; t < finNegocio;) {
-    const siguiente = Math.min((Math.floor(t / paso) + 1) * paso, finNegocio);
-    filas.push({ ini: t, fin: siguiente });
-    t = siguiente;
-  }
 
   const etiquetaSemana =
     mesDe(primero.fecha) === mesDe(ultimo.fecha)
@@ -270,6 +263,14 @@ export default function BloqueoSemanal({
       : null;
   };
   const abreEseDia = (diaSemana: number) => horarioDe(diaSemana) !== null;
+
+  // Las filas siguen las horas de reserva: el intervalo del negocio contado desde la apertura de cada
+  // día (apertura 9:00 y 40 min: 9:00, 9:40, 10:20…), como lo calcula el backend (utils/horasReserva)
+  const horariosAbiertos = [0, 1, 2, 3, 4, 5, 6].flatMap((d) => {
+    const h = horarioDe(d);
+    return h ? [{ inicio: h.ini, fin: h.fin }] : [];
+  });
+  const filas = filasDeBloqueos(horariosAbiertos, paso).map((f) => ({ ini: f.inicio, fin: f.fin }));
   // La casilla debe empezar dentro del horario de ese día (si el cierre cae a mitad de
   // una casilla, el bloqueo llega hasta el cierre: ver finDe)
   const abiertoEn = (diaSemana: number, ini: number) => {
@@ -405,15 +406,33 @@ export default function BloqueoSemanal({
   const tocarCelda = (dia: DiaTabla, fila: { ini: number; fin: number }) => {
     const ini = fila.ini;
     const fin = finDe(dia.diaSemana, fila);
+    const horarioDia = horarioDe(dia.diaSemana);
+    if (!horarioDia) return;
     if (guardandoEn(dia, ini, fin)) return; // espera la respuesta del servidor
     const otro: Modo = modo === "fecha" ? "semanal" : "fecha";
+    const diaTramo = { inicio: horarioDia.ini, fin: horarioDia.fin };
+    // La casilla de las horas de reserva de ese día que contiene la fila
+    const casilla = tramoAlTocar(diaTramo, paso, ini, []);
     const existente = buscarBloqueo(dia, modo, ini, fin);
     if (existente) {
       const t = tramo(existente);
-      liberar(existente, t.ini === ini && t.fin === fin);
+      liberar(existente, !!casilla && t.ini >= casilla.inicio && t.fin <= casilla.fin);
       return;
     }
-    if (hayCita(dia.fecha, ini, fin)) {
+    if (buscarBloqueo(dia, otro, ini, fin)) {
+      avisarOtroModo(otro);
+      return;
+    }
+    // "Solo ese día" puede quedar pegado a una cita (empieza cuando termina o termina cuando empieza);
+    // "Cada semana" no, porque las citas cambian de una semana a otra
+    const citasDia =
+      modo === "fecha"
+        ? citasSemana
+            .filter((c) => c.fecha === dia.fecha)
+            .map((c) => ({ inicio: horario24AMinutos(c.horaInicio), fin: horario24AMinutos(c.horaFin) }))
+        : [];
+    const libre = tramoAlTocar(diaTramo, paso, ini, citasDia);
+    if (!casilla || !libre || (modo === "semanal" && hayCita(dia.fecha, casilla.inicio, casilla.fin))) {
       avisar(
         "Hay una cita en ese horario",
         "Elige un horario libre para bloquear.",
@@ -421,15 +440,11 @@ export default function BloqueoSemanal({
       );
       return;
     }
-    if (buscarBloqueo(dia, otro, ini, fin)) {
-      avisarOtroModo(otro);
-      return;
-    }
     if (modo === "fecha" && dia.fecha < hoy) {
       avisar("Ese día ya pasó", "Solo puedes bloquear desde hoy en adelante.");
       return;
     }
-    const horas = { horaInicio: minutosA24(ini), horaFin: minutosA24(fin) };
+    const horas = { horaInicio: minutosA24(libre.inicio), horaFin: minutosA24(libre.fin) };
     crear(
       modo === "fecha"
         ? { barberoId: profesional.id, fecha: dia.fecha, ...horas }
@@ -526,8 +541,8 @@ export default function BloqueoSemanal({
               ? "Solo ese día: lo que bloquees aplica únicamente a esa fecha."
               : "Cada semana: lo que bloquees se repite todas las semanas ese mismo día."}{" "}
             Toca una hora para bloquearla o liberarla, o toca el día de arriba
-            para bloquear el día completo. Cada casilla sigue el intervalo de
-            horarios del negocio. Las horas con &quot;—&quot; y los días
+            para bloquear el día completo. Cada casilla sigue las horas de
+            reserva: el intervalo del negocio contado desde la apertura del día. Las horas con &quot;—&quot; y los días
             &quot;Cerrado&quot; están fuera del horario del negocio.
           </Text>
         </>

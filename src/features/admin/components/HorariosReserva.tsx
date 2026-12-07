@@ -4,7 +4,9 @@ import Boton from "@/components/ui/Boton";
 import { fondoBotonApagado, textoBotonApagado } from "@/components/ui/estiloBotonApagado";
 import Desplegable from "@/components/ui/Desplegable";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
+import { duracionEnMinutos, horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
+import { calcularHoras } from "@/utils/horasReserva";
+import { useNegocio } from "../../negocio/NegocioProvider";
 import { PerfilEmpresa } from "../../cuenta/api";
 
 const INTERVALOS = [10, 20, 30, 40, 50, 60].map((m) => ({
@@ -33,17 +35,19 @@ const primerDiaAbierto = (perfil: PerfilEmpresa) => {
   return null;
 };
 
-// Las primeras horas que verían los clientes: la apertura y luego las horas del
-// reloj que siguen el intervalo (con 30: 9:00, 9:30, 10:00…)
-const ejemploDeHoras = (apertura: number, cierre: number, intervalo: number) => {
-  const horas = [apertura];
-  let siguiente = (Math.floor(apertura / intervalo) + 1) * intervalo;
-  while (horas.length < HORAS_EN_EJEMPLO && siguiente < cierre) {
-    horas.push(siguiente);
-    siguiente += intervalo;
-  }
-  return horas;
-};
+// Las primeras horas que verían los clientes un día sin citas al reservar el servicio más corto, con la
+// misma regla del backend: el intervalo contado desde la apertura (9:00 y 40 min: 9:00, 9:40, 10:20…)
+const ejemploDeHoras = (apertura: number, cierre: number, intervalo: number, servicio: number) =>
+  calcularHoras({
+    apertura,
+    cierre,
+    ocupados: [],
+    duracion: servicio,
+    intervalo,
+    servicioMasCorto: servicio,
+  })
+    .slice(0, HORAS_EN_EJEMPLO)
+    .map((h) => h.inicio);
 
 type Props = {
   perfil: PerfilEmpresa;
@@ -55,6 +59,11 @@ export default function HorariosReserva({ perfil, onGuardar }: Props) {
   const { colors } = useAppTheme();
   const [elegido, setElegido] = useState(perfil.intervaloMinutos);
   const [guardando, setGuardando] = useState(false);
+  const { servicios } = useNegocio();
+  // Sin servicios todavía, el ejemplo usa uno que dura lo mismo que el intervalo
+  const masCorto = servicios.length
+    ? Math.min(...servicios.map((x) => x.duracionMin ?? duracionEnMinutos(x.duracion)))
+    : null;
 
   const abierto = primerDiaAbierto(perfil);
   const ejemplo = abierto
@@ -62,6 +71,7 @@ export default function HorariosReserva({ perfil, onGuardar }: Props) {
         horario24AMinutos(abierto.apertura),
         horario24AMinutos(abierto.cierre),
         elegido,
+        masCorto ?? elegido,
       )
     : [];
   const cambio = elegido !== perfil.intervaloMinutos;
@@ -93,7 +103,8 @@ export default function HorariosReserva({ perfil, onGuardar }: Props) {
             <Text style={[styles.nota, { color: colors.textSecondary }]}>
               Ejemplo con el horario del {abierto.dia === null ? "negocio" : DIAS_LARGOS[abierto.dia]} (
               {minutosAHora(horario24AMinutos(abierto.apertura))} a{" "}
-              {minutosAHora(horario24AMinutos(abierto.cierre))}). Además, la app recomienda las
+              {minutosAHora(horario24AMinutos(abierto.cierre))}
+              {masCorto ? `, servicio de ${masCorto} min` : ""}). Además, la app recomienda las
               horas que no dejan huecos entre citas.
             </Text>
           </View>
