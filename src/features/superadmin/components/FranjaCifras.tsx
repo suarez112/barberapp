@@ -33,6 +33,9 @@ export default function FranjaCifras({ cifras, anchoMinimo = 150, filasParejas =
   // y arriba en las filas siguientes
   const caben = Math.max(1, Math.min(cifras.length, Math.floor(ancho / anchoMinimo) || cifras.length));
   const porFila = filasParejas ? Math.ceil(cifras.length / Math.ceil(cifras.length / caben)) : caben;
+  // La última fila, si queda incompleta, reparte todo el ancho entre sus cifras (9 cifras en dos columnas:
+  // la última ocupa la fila entera), así no queda un hueco vacío ni un divisor cortado
+  const inicioUltimaFila = Math.floor((cifras.length - 1) / porFila) * porFila;
   const alMedir = (e: LayoutChangeEvent) => setAncho(e.nativeEvent.layout.width);
   const colorTono = { peligro: colors.peligroTexto, aviso: colors.avisoTexto };
 
@@ -52,6 +55,7 @@ export default function FranjaCifras({ cifras, anchoMinimo = 150, filasParejas =
             { flexBasis: `${100 / porFila}%`, borderColor: colors.cardBorder },
             i % porFila !== 0 && styles.divisorIzquierdo,
             i >= porFila && styles.divisorSuperior,
+            i >= inicioUltimaFila && styles.llenaFila,
           ]}
         >
           <View style={[styles.filaTitulo, (porFila > 4 || (celular && porFila > 1)) && styles.filaTituloAlineada]}>
@@ -78,6 +82,7 @@ const styles = StyleSheet.create({
   cifraCelular: { paddingVertical: 14, paddingHorizontal: 16 },
   divisorIzquierdo: { borderLeftWidth: 1 },
   divisorSuperior: { borderTopWidth: 1 },
+  llenaFila: { flexGrow: 1 },
   filaTitulo: { flexDirection: "row", alignItems: "center", gap: 6 },
   // Con muchas cifras por fila (o dos en el celular) los nombres largos pasan a dos líneas: reserva
   // ese alto para que los números queden alineados

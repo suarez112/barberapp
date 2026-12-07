@@ -100,13 +100,16 @@ export default function RequiereAtencion({ vencen, pqrs, cargos, onVerNegocio, o
             />
           ) : undefined,
         )}
-        {bloque(
-          "Cargos pendientes del mes",
-          cargos?.pendientes.cantidad ?? null,
-          cargos
-            ? `${formatearPesos(cargos.pendientes.total)} por cobrar. Quedan pagados cuando el negocio activa o renueva su plan.`
-            : "Cargos proporcionales por profesionales agregados.",
-        )}
+        {/* Cargos 'pendiente' creados este mes (GET /superadmin/ingresos): con el cobro por la pasarela, un
+            profesional nuevo se paga al agregarlo y su cargo nace pagado; los pendientes son del cobro anterior
+            y no se cobran: se dan por pagados al activar o renovar el plan. Sin ninguno, no se muestra. */}
+        {cargos && cargos.pendientes.cantidad > 0
+          ? bloque(
+              "Cargos antiguos sin pagar del mes",
+              cargos.pendientes.cantidad,
+              `${formatearPesos(cargos.pendientes.total)} en cargos de este mes que no pasaron por la pasarela (cobro anterior). No se cobran: quedan pagados cuando el negocio activa o renueva su plan.`,
+            )
+          : null}
       </View>
     </View>
   );
