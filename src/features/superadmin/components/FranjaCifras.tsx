@@ -30,8 +30,9 @@ export default function FranjaCifras({ cifras, anchoMinimo = 150, filasParejas =
   const celular = useCelular();
   const [ancho, setAncho] = useState(0);
   // Cuántas caben por fila: el divisor va a la izquierda salvo en la primera de cada fila,
-  // y arriba en las filas siguientes
-  const caben = Math.max(1, Math.min(cifras.length, Math.floor(ancho / anchoMinimo) || cifras.length));
+  // y arriba en las filas siguientes. Antes de medir el ancho van todas; medido y más angosto que una
+  // cifra, va una por fila
+  const caben = Math.max(1, Math.min(cifras.length, ancho > 0 ? Math.floor(ancho / anchoMinimo) : cifras.length));
   const porFila = filasParejas ? Math.ceil(cifras.length / Math.ceil(cifras.length / caben)) : caben;
   // La última fila, si queda incompleta, reparte todo el ancho entre sus cifras (9 cifras en dos columnas:
   // la última ocupa la fila entera), así no queda un hueco vacío ni un divisor cortado
