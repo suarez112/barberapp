@@ -3,17 +3,19 @@ import { StyleSheet, Switch, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
 import CampoTexto from "@/components/ui/CampoTexto";
-import Insignia from "@/components/ui/Insignia";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
 import { avisar, confirmar } from "@/utils/dialogos";
 import { CategoriaAdmin, crearCategoria, editarCategoria, listarCategoriasAdmin } from "./api";
 import Encabezado from "./components/Encabezado";
 import EstadoCarga from "./components/EstadoCarga";
+import InsigniaEstado from "./components/InsigniaEstado";
 import ModalAccion from "./components/ModalAccion";
 import Tabla, { Columna } from "./components/Tabla";
+import TarjetaLista, { ListaTarjetas } from "./components/TarjetaLista";
 import { useSuperadmin } from "./SuperadminContext";
 import { useCargar } from "./useCargar";
+import { useCelular } from "./useCelular";
 
 // Nueva categoría (id null) o edición del nombre de una existente
 type Edicion = { id: string | null; nombre: string } | null;
@@ -21,6 +23,7 @@ type Edicion = { id: string | null; nombre: string } | null;
 // Categorías de negocio: crear, editar el nombre y desactivar o reactivar (no se borran)
 export default function CategoriasSuperadmin() {
   const { colors } = useAppTheme();
+  const celular = useCelular();
   const { token, avisarError } = useSuperadmin();
   const { datos, cargando, error, recargar } = useCargar(
     (t, signal) => listarCategoriasAdmin(t, signal),
@@ -89,7 +92,7 @@ export default function CategoriasSuperadmin() {
       ancho: 2,
       render: (c) => (
         <View style={styles.insignia}>
-          <Insignia texto={c.activa ? "ACTIVA" : "INACTIVA"} color={c.activa ? COLORES.verde : COLORES.neutro} suave />
+          <InsigniaEstado texto={c.activa ? "Activa" : "Inactiva"} tono={c.activa ? "exito" : "apagado"} />
         </View>
       ),
     },
@@ -124,28 +127,70 @@ export default function CategoriasSuperadmin() {
     },
   ];
 
+  // Celular: nombre y estado arriba; Editar y Desactivar/Reactivar como botones de 44 px (el
+  // interruptor es pequeño para el dedo). Hacen lo mismo que en la tabla, con la misma confirmación.
+  const tarjeta = (c: CategoriaAdmin) => (
+    <TarjetaLista
+      key={c.id}
+      titulo={c.nombre}
+      insignia={<InsigniaEstado texto={c.activa ? "Activa" : "Inactiva"} tono={c.activa ? "exito" : "apagado"} />}
+      pie={
+        <View style={styles.botonesTarjeta}>
+          <Boton
+            titulo="EDITAR"
+            etiqueta={`Editar ${c.nombre}`}
+            ayuda="Cambia el nombre de la categoría"
+            variante="secundario"
+            onPress={() => setEdicion({ id: c.id, nombre: c.nombre })}
+            style={styles.botonTarjeta}
+          />
+          <Boton
+            titulo={c.activa ? "DESACTIVAR" : "REACTIVAR"}
+            etiqueta={`${c.activa ? "Desactivar" : "Reactivar"} ${c.nombre}`}
+            ayuda={
+              c.activa
+                ? "Pide confirmación y deja de ofrecerla al registrar negocios"
+                : "Pide confirmación y la vuelve a ofrecer al registrar negocios"
+            }
+            variante="secundario"
+            onPress={() => cambiarEstado(c)}
+            style={styles.botonTarjeta}
+          />
+        </View>
+      }
+    />
+  );
+
+  const nueva = (
+    <Boton
+      titulo="NUEVA CATEGORÍA"
+      ayuda="Abre el formulario para crear una categoría"
+      onPress={() => setEdicion({ id: null, nombre: "" })}
+      style={celular ? styles.nuevaCelular : styles.nueva}
+    />
+  );
+
   return (
     <View>
       <Encabezado
         titulo="Categorías"
         subtitulo="Las activas se ofrecen al registrar un negocio. No se borran: se desactivan."
-        derecha={
-          <Boton
-            titulo="NUEVA CATEGORÍA"
-            ayuda="Abre el formulario para crear una categoría"
-            onPress={() => setEdicion({ id: null, nombre: "" })}
-            style={styles.nueva}
-          />
-        }
+        derecha={celular ? undefined : nueva}
       />
+      {celular ? nueva : null}
       <EstadoCarga cargando={cargando} error={error} hayDatos={datos !== null} onReintentar={recargar}>
         {datos ? (
-          <Tabla
-            columnas={columnas}
-            filas={datos}
-            clave={(c) => c.id}
-            vacio="Aún no hay categorías."
-          />
+          celular ? (
+            <ListaTarjetas vacio="Aún no hay categorías.">{datos.map(tarjeta)}</ListaTarjetas>
+          ) : (
+            <Tabla
+              titulo="Categorías"
+              columnas={columnas}
+              filas={datos}
+              clave={(c) => c.id}
+              vacio="Aún no hay categorías."
+            />
+          )
         ) : null}
       </EstadoCarga>
 
@@ -185,4 +230,8 @@ const styles = StyleSheet.create({
   insignia: { alignSelf: "flex-start" },
   acciones: { flexDirection: "row", alignItems: "center", gap: 8 },
   nueva: { minWidth: 0, paddingHorizontal: 16 },
+  // Celular: a todo el ancho, debajo del título
+  nuevaCelular: { marginTop: -8, marginBottom: 16 },
+  botonesTarjeta: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  botonTarjeta: { flexGrow: 1, flexBasis: 120, marginTop: 0 },
 });

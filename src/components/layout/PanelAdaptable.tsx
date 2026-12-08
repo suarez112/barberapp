@@ -16,7 +16,7 @@ import { COLORES } from "@/theme/paleta";
 import BotonCabecera from "./BotonCabecera";
 import BotonTema from "./BotonTema";
 import MenuCabecera from "./MenuCabecera";
-import { ANCHO_MEDIO, ANCHO_PANEL_ANCHO } from "./anchosPanel";
+import { ANCHO_MEDIO, ANCHO_PANEL_ANCHO, esEscritorio } from "./anchosPanel";
 
 export { ANCHO_MEDIO, ANCHO_PANEL_ANCHO };
 
@@ -28,7 +28,7 @@ export type ModoPanel = "movil" | "medio" | "ancho";
 export function useModoPanel(): ModoPanel {
   const { width } = useWindowDimensions();
   if (Platform.OS !== "web") return "movil";
-  if (width >= ANCHO_PANEL_ANCHO) return "ancho";
+  if (esEscritorio(width)) return "ancho";
   if (width >= ANCHO_MEDIO) return "medio";
   return "movil";
 }

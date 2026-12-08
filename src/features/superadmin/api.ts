@@ -1,8 +1,9 @@
 import { request } from "../../services/api/http";
+import type { DatosTarifaNueva } from "./tarifas";
 
 const BASE = "/api/v1/superadmin";
 
-export type EstadoNegocio = "prueba" | "activo" | "vencido" | "suspendido";
+export type EstadoNegocio = "prueba" | "activo" | "vencido" | "suspendido" | "cancelado";
 // "por_vencer" solo existe como filtro de la lista
 export type FiltroEstado = EstadoNegocio | "por_vencer";
 export type PlanEquipoId = "emprendedor" | "equipo" | "pro";
@@ -24,6 +25,8 @@ export type ResumenPlataforma = {
   activos: number;
   vencidos: number;
   suspendidos: number;
+  // Negocios cuya cuenta eliminó su administrador. enPrueba + activos + vencidos + suspendidos + cancelados = totalNegocios
+  cancelados: number;
   nuevosEsteMes: number;
   porVencerEn7Dias: number;
   citasHoy: number;
@@ -36,6 +39,8 @@ export type NegocioPorVencer = {
   estado: EstadoNegocio;
   diasRestantes: number;
   fechaFin: string | null;
+  // Igual que en la lista de negocios (si el backend lo envía): negativo = ya venció
+  diasDesdeFin?: number | null;
 };
 
 // Cifras agregadas para los gráficos del Inicio (nunca datos de clientes)
@@ -56,6 +61,15 @@ export type EstadisticasPlataforma = {
   };
 };
 
+// Lo cobrado por cada método de pago. La cortesía no es ingreso: solo trae cuántas hubo.
+export type MontoMetodo = { monto: number; cantidad: number };
+export type PorMetodo = {
+  pasarela: MontoMetodo;
+  transferencia: MontoMetodo;
+  efectivo: MontoMetodo;
+  cortesia: { cantidad: number };
+};
+
 // Cifras de un mes o un año: bruto, comisión estimada de la pasarela y neto (bruto - comisión)
 export type CifrasIngreso = {
   bruto: number;
@@ -64,12 +78,24 @@ export type CifrasIngreso = {
   total: number;
   activaciones: number;
   cargosPagados: number;
+  // Desglose por método (backend con pagos reales; un backend anterior no lo envía)
+  porMetodo?: PorMetodo;
 };
 
-// GET /superadmin/ingresos: suma del precio en cada activación de plan y cada cargo proporcional pagado.
-// NO son pagos reales (todavía no hay pasarela).
+// Ingresos antiguos sin método de pago registrado: valen el precio de lista y NO suman al total real
+export type SinClasificar = {
+  total: number;
+  activaciones: number;
+  cargos: number;
+  porMes: { mes: string; total: number; activaciones: number; cargos: number }[];
+  nota: string;
+};
+
+// GET /superadmin/ingresos. Con estimado = false son pagos reales (pasarela, transferencia y efectivo);
+// sin el campo o en true son la suma del precio de lista de cada activación (backend anterior).
 export type IngresosPlataforma = CifrasIngreso & {
-  estimado: boolean;
+  estimado?: boolean;
+  sinClasificar?: SinClasificar;
   moneda: string;
   porMes: (CifrasIngreso & { mes: string })[]; // últimos 12, el actual al final
   porAnio: (CifrasIngreso & { anio: number })[];
@@ -79,7 +105,7 @@ export type IngresosPlataforma = CifrasIngreso & {
   profesionales: { cobradosEnTotal: number; promedioPorNegocio: number | null };
   // Mensual estimado por negocio activo (el anual cuenta 1/12); bruto/neto are null without active businesses
   ingresoPromedioPorNegocio: { bruto: number | null; neto: number | null } | null;
-  // Un grupo por cada número de 1 a 10 profesionales cobrados; "ingresoMensual" es estimado
+  // Un grupo por cada número de profesionales cobrados, de 1 al máximo de la tarifa vigente; "ingresoMensual" es estimado
   // y cuenta solo los negocios activos del grupo (el anual cuenta 1/12)
   negociosPorProfesionales: {
     profesionales: number;
@@ -105,7 +131,15 @@ export type NegocioResumen = {
   plan: Periodo | null;
   estado: EstadoNegocio;
   diasRestantes: number | null;
+  // Fin real de la prueba o del plan ("2026-11-25"), también si ya venció; null sin fecha
+  fechaFin?: string | null;
+  // fechaFin menos hoy: negativo = vencido hace N días, 0 = vence hoy, positivo = faltan N días
+  diasDesdeFin?: number | null;
   cupoUsado: number;
+  // Precio mensual de hoy según los profesionales cobrados (lo calcula el backend)
+  precioMensual?: number;
+  // Zona horaria del negocio (IANA, ej. "America/Bogota"): sus fechas se cuentan en ella
+  zonaHoraria?: string;
   municipio: string | null;
   departamento: string | null;
   fechaRegistro: string;
@@ -124,6 +158,8 @@ export type ActividadItem = {
 
 export type NegocioDetalle = NegocioResumen & {
   categoria: string | null;
+  // WhatsApp de contacto del negocio; whatsappUrl es el enlace wa.me listo (null sin número)
+  contacto?: { whatsapp: string | null; whatsappUrl: string | null } | null;
   direccion: string | null;
   administradora: { nombre: string; correo: string | null };
   suscripcion: {
@@ -131,7 +167,8 @@ export type NegocioDetalle = NegocioResumen & {
     fechaPago: string | null;
     fechaFin: string | null;
     finDePrueba: string | null;
-    diasPruebaSumados: number;
+    // null en negocios que nunca pasaron de la prueba a un plan
+    diasPruebaSumados: number | null;
   };
   suspension: { desde: string; motivo: string | null } | null;
   equipo: { activos: number; cupo: number; administradores: number; empleados: number };
@@ -215,10 +252,13 @@ const accion = (token: string, id: string, ruta: string, body: object) =>
     token,
   });
 
+export type MetodoPagoManual = "transferencia" | "efectivo" | "cortesia";
+
+// Con metodoPago es un pago manual: transferencia y efectivo llevan el monto (> 0); la cortesía no lo lleva
 export const activarPlan = (
   token: string,
   id: string,
-  datos: { periodo: Periodo; motivo?: string },
+  datos: { periodo: Periodo; motivo?: string; metodoPago?: MetodoPagoManual; monto?: number; referenciaPago?: string },
 ) => accion(token, id, "plan", datos);
 
 export const extenderPrueba = (token: string, id: string, datos: { dias: number; motivo?: string }) =>
@@ -278,3 +318,75 @@ export const editarCategoria = (
     `${BASE}/categorias/${encodeURIComponent(id)}`,
     { method: "PATCH", body: cambios, token },
   );
+
+export type EstadoPago = "pendiente" | "aprobada" | "rechazada" | "anulada";
+
+// Una orden de pago (pasarela). monto en pesos; activadaEn es null mientras no activó el plan.
+export type PagoAdmin = {
+  referencia: string;
+  negocio: { id: string; codigoAcceso: string; nombre: string };
+  proveedor: string;
+  periodo: Periodo;
+  profesionales: number;
+  monto: number;
+  moneda: string;
+  estado: EstadoPago;
+  idExterno: string | null;
+  creadaEn: string;
+  activadaEn: string | null;
+  zonaHoraria?: string;
+};
+
+// De la más reciente a la más antigua; mes en formato AAAA-MM
+export const listarPagos = (
+  token: string,
+  filtros: { estado?: EstadoPago | ""; negocio?: string; mes?: string; pagina: number; limite: number },
+  signal?: AbortSignal,
+) => request<Pagina<PagoAdmin>>(`${BASE}/pagos${consulta(filtros)}`, { token, signal });
+
+export type ResultadoResincronizar = "activada" | "ya_aprobada" | "rechazada" | "anulada" | "pendiente" | "sin_registro";
+
+// Pregunta a la pasarela por el pago; si está aprobado, activa el plan (sin duplicar nada)
+export const resincronizarPago = (token: string, referencia: string) =>
+  request<{ resultado: ResultadoResincronizar; mensaje: string; pago: PagoAdmin }>(
+    `${BASE}/pagos/${encodeURIComponent(referencia)}/resincronizar`,
+    { method: "POST", token },
+  );
+
+// ---- Tarifas (precios con historial; nunca se editan: un cambio es una tarifa nueva) ----
+
+export type EstadoTarifa = "vigente" | "programada" | "anterior";
+
+export type Tarifa = {
+  id: string;
+  precioPrimerProfesional: number;
+  precioProfesionalAdicional: number;
+  // 0.1 = 10 % menos pagando por año
+  descuentoAnual: number;
+  cargoMinimo: number;
+  maxProfesionales: number;
+  // ISO con la zona de la plataforma (zonaHoraria)
+  vigenteDesde: string;
+  // Correo del superadmin que la creó
+  creadaPor: string;
+  motivo: string;
+  creadaEn: string;
+  estado: EstadoTarifa;
+};
+
+export type RespuestaTarifas = {
+  vigente: Tarifa | null;
+  // De la más próxima a la más lejana
+  programadas: Tarifa[];
+  // Todas, de la vigencia más reciente a la más antigua
+  historial: Tarifa[];
+  // Zona en la que se muestran y se escriben las fechas (ej. "America/Bogota")
+  zonaHoraria: string;
+};
+
+export const listarTarifas = (token: string, signal?: AbortSignal) =>
+  request<RespuestaTarifas>(`${BASE}/tarifas`, { token, signal });
+
+// Sin vigenteDesde rige desde ya. Un 400 trae el mensaje en español para mostrar tal cual.
+export const crearTarifa = (token: string, datos: DatosTarifaNueva) =>
+  request<{ mensaje: string; tarifa: Tarifa }>(`${BASE}/tarifas`, { method: "POST", body: datos, token });

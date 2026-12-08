@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,7 +9,7 @@ import { useNotificaciones } from "@/features/notificaciones/NotificacionesProvi
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { PreferenciaTema } from "@/theme/preferenciaTema";
 import { COLORES } from "@/theme/paleta";
-import { ANCHO_PANEL_ANCHO } from "./anchosPanel";
+import { esEscritorio } from "./anchosPanel";
 
 type Props = {
   visible: boolean;
@@ -48,7 +48,7 @@ export default function MenuCabecera({ visible, onCerrar, onSalir, flotanteEnEsc
   const [verTemas, setVerTemas] = useState(false);
   const { bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const flotante = flotanteEnEscritorio && Platform.OS === "web" && width >= ANCHO_PANEL_ANCHO;
+  const flotante = flotanteEnEscritorio && esEscritorio(width);
   // Sin animación si el sistema pide reducir movimiento
   const reducirMovimiento = useReducedMotion();
   const { push } = useRouter();

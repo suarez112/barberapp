@@ -3,33 +3,27 @@ import { LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { formatearNumero } from "../formato";
 import { useColoresGrafico } from "./colores";
-import { anchoTexto, FUENTE_GRAFICO, TAM_ETIQUETA } from "./tipografia";
+import { escalaLinda } from "./escala";
+import { anchoTexto, ESTILO_SVG, TAM_ETIQUETA } from "./tipografia";
 
 export type PuntoLinea = { etiqueta: string; valor: number };
 
 type Props = {
   puntos: PuntoLinea[];
-  // Resumen para lectores de pantalla (el gráfico en sí es solo dibujo)
+  // Resumen para lectores de pantalla; se le agregan los valores de cada punto
   descripcion: string;
   alto?: number;
   // Color de la serie (por defecto el primero de la paleta)
   color?: string;
 };
 
-const MARGEN = { der: 16, arriba: 12, abajo: 28 };
-const MARCAS_Y = 3;
+const MARGEN = { der: 16, arriba: 22, abajo: 28 };
+// Separación mínima entre puntos para escribir el valor de cada uno (si no, solo el más alto)
+const SEPARACION_VALORES = 24;
 
-// Redondea hacia arriba a 1, 2 o 5 por una potencia de 10 (el tope del eje)
-const topeLindo = (maximo: number) => {
-  if (maximo <= 3) return 3;
-  const potencia = 10 ** Math.floor(Math.log10(maximo));
-  const paso = [1, 2, 3, 5, 10].find((p) => p * potencia >= maximo) ?? 10;
-  return paso * potencia;
-};
-
-// Línea con área suave. El panel es solo web, así que se dibuja con SVG directo
-// (sin librerías nuevas): línea de 2 px, guías tenues y, al pasar el ratón, una línea
-// vertical con el valor de ese punto.
+// Línea de conteos (enteros). El panel es solo web, así que se dibuja con SVG directo
+// (sin librerías nuevas): línea de 2 px, guías tenues, el valor escrito sobre los puntos y, al
+// pasar el ratón, una línea vertical con el valor de ese punto.
 export default function GraficoLinea({ puntos, descripcion, alto = 220, color }: Props) {
   const { colors } = useAppTheme();
   const { paleta } = useColoresGrafico();
@@ -39,8 +33,8 @@ export default function GraficoLinea({ puntos, descripcion, alto = 220, color }:
 
   const alMedir = (e: LayoutChangeEvent) => setAncho(Math.floor(e.nativeEvent.layout.width));
 
-  const tope = topeLindo(Math.max(0, ...puntos.map((p) => p.valor)));
-  const marcasY = Array.from({ length: MARCAS_Y + 1 }, (_, i) => (tope / MARCAS_Y) * i);
+  const maximo = Math.max(0, ...puntos.map((p) => p.valor));
+  const { tope, marcas: marcasY } = escalaLinda(maximo, { enteros: true });
   // El margen izquierdo sale de la etiqueta más larga, para que ningún número se corte
   const izq = Math.max(...marcasY.map((v) => anchoTexto(formatearNumero(Math.round(v))))) + 14;
   const areaAncho = Math.max(0, ancho - izq - MARGEN.der);
@@ -48,6 +42,12 @@ export default function GraficoLinea({ puntos, descripcion, alto = 220, color }:
   const base = MARGEN.arriba + areaAlto;
   const x = (i: number) => izq + (puntos.length > 1 ? (i / (puntos.length - 1)) * areaAncho : areaAncho / 2);
   const y = (v: number) => base - (v / tope) * areaAlto;
+
+  const separacion = puntos.length > 1 ? areaAncho / (puntos.length - 1) : areaAncho;
+  const indiceMaximo = puntos.findIndex((p) => p.valor === maximo);
+  const conValor = (i: number) =>
+    puntos[i].valor > 0 && (separacion >= SEPARACION_VALORES || i === indiceMaximo);
+  const valores = puntos.map((p) => `${p.etiqueta}: ${formatearNumero(p.valor)}`).join("; ");
 
   const trazo = puntos.map((p, i) => `${x(i)},${y(p.valor)}`).join(" ");
   const area = puntos.length ? `${x(0)},${base} ${trazo} ${x(puntos.length - 1)},${base}` : "";
@@ -68,14 +68,15 @@ export default function GraficoLinea({ puntos, descripcion, alto = 220, color }:
   const aLaIzquierda = activo !== null && x(activo) > ancho / 2;
 
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={descripcion} onLayout={alMedir} style={{ height: alto }}>
+    <View role="img" aria-label={`${descripcion}. ${valores}.`} onLayout={alMedir} style={{ height: alto }}>
       {ancho > 0 ? (
         <svg
           width={ancho}
           height={alto}
+          aria-hidden
           onPointerMove={alMover}
           onPointerLeave={() => setActivo(null)}
-          style={{ display: "block", touchAction: "pan-y" }}
+          style={ESTILO_SVG}
         >
           {marcasY.map((v) => (
             <g key={v}>
@@ -85,7 +86,7 @@ export default function GraficoLinea({ puntos, descripcion, alto = 220, color }:
                 y={y(v) + 4}
                 textAnchor="end"
                 fontSize={TAM_ETIQUETA}
-                fontFamily={FUENTE_GRAFICO}
+                fontFamily="inherit"
                 fill={colors.textSecondary}
               >
                 {formatearNumero(Math.round(v))}
@@ -99,13 +100,29 @@ export default function GraficoLinea({ puntos, descripcion, alto = 220, color }:
               y={alto - 8}
               textAnchor={marcasX.length < 2 ? "middle" : k === 0 ? "start" : k === marcasX.length - 1 ? "end" : "middle"}
               fontSize={TAM_ETIQUETA}
-              fontFamily={FUENTE_GRAFICO}
+              fontFamily="inherit"
               fill={colors.textSecondary}
             >
               {puntos[i].etiqueta}
             </text>
           ))}
           {puntos.length > 1 ? <polygon points={area} fill={serie} opacity={0.15} /> : null}
+          {puntos.map((p, i) =>
+            conValor(i) ? (
+              <text
+                key={`v-${p.etiqueta}-${i}`}
+                x={x(i)}
+                y={y(p.valor) - 8}
+                textAnchor="middle"
+                fontSize={TAM_ETIQUETA - 1}
+                fontFamily="inherit"
+                fontWeight={600}
+                fill={colors.textPrimary}
+              >
+                {formatearNumero(p.valor)}
+              </text>
+            ) : null,
+          )}
           <polyline
             points={trazo}
             fill="none"
@@ -150,5 +167,5 @@ export default function GraficoLinea({ puntos, descripcion, alto = 220, color }:
 const styles = StyleSheet.create({
   globo: { position: "absolute", top: 8, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   globoEtiqueta: { fontSize: 12 },
-  globoValor: { fontSize: 15, fontWeight: "bold" },
+  globoValor: { fontSize: 15, fontWeight: "bold", fontVariant: ["tabular-nums"] },
 });

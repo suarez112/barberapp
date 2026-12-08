@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
+import { useTecladoWeb } from "@/hooks/useTecladoWeb";
 import Boton from "@/components/ui/Boton";
 import CampoClave from "@/components/ui/CampoClave";
 import CampoTexto from "@/components/ui/CampoTexto";
@@ -11,6 +12,7 @@ import { describirError, registrarCausa } from "@/services/api/errores";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { avisar } from "@/utils/dialogos";
 import { iniciarSesionSuperadmin, SesionSuperadmin } from "./api";
+import { useCelular } from "./useCelular";
 
 type Errores = { correo?: string; clave?: string; codigo?: string };
 
@@ -24,6 +26,9 @@ export default function LoginSuperadmin({ onEntrar }: { onEntrar: (sesion: Sesio
   const [errores, setErrores] = useState<Errores>({});
   const [foco, refScroll] = useFocoError();
   const [enviando, setEnviando] = useState(false);
+  const celular = useCelular();
+  // En el celular el contenido se puede desplazar por encima del teclado: "Entrar" no queda tapado
+  const teclado = useTecladoWeb(celular);
 
   const validar = (): Errores => {
     const e: Errores = {};
@@ -65,13 +70,17 @@ export default function LoginSuperadmin({ onEntrar }: { onEntrar: (sesion: Sesio
         accessibilityLabel={esOscuro ? "Tema claro" : "Tema oscuro"}
         accessibilityHint="Cambia los colores del panel entre claro y oscuro"
         onPress={alternarTema}
-        style={[styles.tema, { borderColor: colors.cardBorder, backgroundColor: colors.cardBg }]}
+        style={[styles.tema, celular && styles.temaCelular, { borderColor: colors.cardBorder, backgroundColor: colors.cardBg }]}
       >
         <Ionicons name={esOscuro ? "sunny-outline" : "moon-outline"} size={22} color={colors.textPrimary} />
       </Tocable>
-      <ScrollView ref={refScroll} contentContainerStyle={styles.centro} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={refScroll}
+        contentContainerStyle={[styles.centro, celular && [styles.centroCelular, { paddingBottom: 16 + teclado }]]}
+        keyboardShouldPersistTaps="handled"
+      >
         <FocoErrorProvider valor={foco}>
-          <View style={[styles.tarjeta, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
+          <View style={[styles.tarjeta, celular && styles.tarjetaCelular, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
             <Ionicons name="shield-checkmark-outline" size={40} color={colors.primaryText} style={styles.icono} />
             <Text accessibilityRole="header" style={[styles.titulo, { color: colors.textPrimary }]}>
               Panel de {APP_NOMBRE}
@@ -153,8 +162,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // Celular: el botón de tema va arriba, en su fila (no flota sobre la tarjeta al desplazarse)
+  temaCelular: { position: "relative", top: 0, right: 0, alignSelf: "flex-end", marginTop: 12, marginRight: 16 },
   centro: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  centroCelular: { paddingHorizontal: 16, paddingTop: 8 },
   tarjeta: { width: "100%", maxWidth: 420, borderWidth: 1, borderRadius: 16, padding: 32 },
+  tarjetaCelular: { padding: 20 },
   icono: { alignSelf: "center", marginBottom: 8 },
   titulo: { fontSize: 22, fontWeight: "bold", textAlign: "center" },
   subtitulo: { fontSize: 14, textAlign: "center", marginTop: 4, marginBottom: 20 },

@@ -1,5 +1,6 @@
 import { FocoErrorProvider, useFocoError } from "@/hooks/useFocoError";
 import Boton from "@/components/ui/Boton";
+import { fondoBotonApagado, textoBotonApagado } from "@/components/ui/estiloBotonApagado";
 import Desplegable from "@/components/ui/Desplegable";
 import SeccionPlegable from "@/components/ui/SeccionPlegable";
 import TituloSeccion from "@/components/ui/TituloSeccion";
@@ -201,6 +202,8 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
             titulo={guardando ? "GUARDANDO…" : "GUARDAR CAMBIOS"}
             ayuda="Guarda los datos del negocio"
             deshabilitado={guardando}
+            style={fondoBotonApagado(colors, guardando)}
+            textStyle={textoBotonApagado(colors, guardando)}
             onPress={guardar}
           />
           <Boton

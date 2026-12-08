@@ -5,13 +5,16 @@ import { useSuperadmin } from "./SuperadminContext";
 
 type Resultado<T> = { peticion: string; datos?: T; error?: string };
 
+// Lo que devuelve useCargar (para pasar una carga a otro componente)
+export type Carga<T> = { datos: T | null; cargando: boolean; error: string | null; recargar: () => void };
+
 // Carga datos del panel con el token. `clave` resume los filtros: al cambiar, vuelve a
 // pedir. Mientras llega la respuesta nueva se siguen mostrando los datos anteriores,
 // y una respuesta vieja nunca pisa a una más reciente.
 export function useCargar<T>(
   consulta: (token: string, signal: AbortSignal) => Promise<T>,
   clave: string,
-) {
+): Carga<T> {
   const { token, cerrarSiVencio } = useSuperadmin();
   const [version, setVersion] = useState(0);
   const [resultado, setResultado] = useState<Resultado<T> | null>(null);

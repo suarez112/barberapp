@@ -1,5 +1,6 @@
 import Cuadricula from "@/components/layout/Cuadricula";
 import Boton from "@/components/ui/Boton";
+import { fondoBotonApagado, textoBotonApagado } from "@/components/ui/estiloBotonApagado";
 import CampoTexto from "@/components/ui/CampoTexto";
 import Chips from "@/components/ui/Chips";
 import TextoInfo from "@/components/ui/TextoInfo";
@@ -136,6 +137,8 @@ export default function ClientesTab({ token }: { token: string }) {
               variante="secundario"
               onPress={c.verMas}
               deshabilitado={c.cargandoMas}
+              style={fondoBotonApagado(colors, c.cargandoMas)}
+              textStyle={textoBotonApagado(colors, c.cargandoMas)}
             />
           ) : null}
         </>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
+import { fondoBotonApagado, textoBotonApagado } from "@/components/ui/estiloBotonApagado";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { FormatoExportacion, PeriodoResumen, rutaExportacion } from "./api";
 import { descargarReporte } from "./exportarReporte";
@@ -59,6 +60,8 @@ export default function ExportarCartera({ token, periodo, desde, hasta }: Props)
         variante="secundario"
         onPress={() => setAbierto((a) => !a)}
         deshabilitado={!!exportando}
+        style={fondoBotonApagado(colors, !!exportando)}
+        textStyle={textoBotonApagado(colors, !!exportando)}
       />
       {abierto ? (
         <View style={[styles.opciones, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
@@ -72,6 +75,8 @@ export default function ExportarCartera({ token, periodo, desde, hasta }: Props)
             variante="secundario"
             onPress={() => exportar("xlsx")}
             deshabilitado={!!exportando}
+            style={fondoBotonApagado(colors, !!exportando)}
+            textStyle={textoBotonApagado(colors, !!exportando)}
           />
           <Boton
             titulo={exportando === "pdf" ? "PREPARANDO PDF…" : "PDF"}
@@ -80,6 +85,8 @@ export default function ExportarCartera({ token, periodo, desde, hasta }: Props)
             variante="secundario"
             onPress={() => exportar("pdf")}
             deshabilitado={!!exportando}
+            style={fondoBotonApagado(colors, !!exportando)}
+            textStyle={textoBotonApagado(colors, !!exportando)}
           />
           {exportando ? <ActivityIndicator color={colors.primaryText} style={styles.cargando} /> : null}
         </View>

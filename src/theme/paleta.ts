@@ -20,6 +20,8 @@ export type Paleta = {
   avisoTexto: string;
   apagadoTexto: string;
   infoTexto: string;
+  // Negocio cancelado por su administrador (violeta: distinto del rojo de vencido y del gris de suspendido)
+  canceladoTexto: string;
   // Pestaña activa: fondo y texto (claro: amarillo con texto negro; oscuro: sin fondo, texto del negocio)
   seleccionBg: string;
   seleccionTexto: string;
@@ -244,6 +246,7 @@ export const crearPaleta = (
     avisoTexto: esOscuro ? "#FB923C" : "#B45309",
     infoTexto: esOscuro ? "#60A5FA" : "#1D4ED8",
     apagadoTexto: esOscuro ? "#94A3B8" : "#64748B",
+    canceladoTexto: esOscuro ? "#A78BFA" : "#6D28D9",
     inputBorder: esOscuro ? "#94A3B8" : "#64748B",
     inputBorderFoco: esOscuro ? colorLegible(primary, "#1E293B") : "#0F172A",
     error: esOscuro ? "#F87171" : "#B91C1C",

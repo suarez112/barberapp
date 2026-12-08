@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from "expo-router";
 import PanelAdaptable, {
   useModoPanel,
 } from "@/components/layout/PanelAdaptable";
@@ -103,7 +104,13 @@ export default function PanelNegocio({
   const { cargando, error, inactivo, recargar } = useCargarPanel(
     personal.token,
   );
-  const [pestana, setPestana] = useState<PestanaPanel>("AGENDAMIENTOS");
+  // ?pestana=equipo (al volver de pagar el cargo de un profesional) abre Equipo
+  const { pestana: pestanaPedida } = useLocalSearchParams<{
+    pestana?: string;
+  }>();
+  const [pestana, setPestana] = useState<PestanaPanel>(
+    pestanaPedida === "equipo" ? "NEGOCIO" : "AGENDAMIENTOS",
+  );
   // Sección de Equipo que se abre (cambia la llave para abrirla aunque ya estuviera en esa pestaña)
   const [seccionEquipo, setSeccionEquipo] = useState<{
     seccion: "EQUIPO" | "SERVICIOS";

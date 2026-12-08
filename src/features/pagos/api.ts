@@ -22,6 +22,8 @@ export const crearOrden = (token: string, datos: { profesionales: number; period
 // Resultado público de un pago (sin sesión): GET /api/v1/pagos/ordenes/:referencia/estado?id=
 export type ResultadoPago = {
   estado: "aprobado" | "pendiente" | "rechazado";
+  // Qué se pagó: el plan o el cargo de un profesional (nuevo o que empieza a atender). Backends anteriores no lo traen.
+  tipo?: "plan" | "cargo_profesional";
   nivel?: { id: string; nombre: string };
   vencimiento?: string;
 };

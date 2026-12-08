@@ -14,7 +14,8 @@ import TituloSeccion from "@/components/ui/TituloSeccion";
 import VentanaFormulario from "@/components/ui/VentanaFormulario";
 import { PAGOS_EN_APP } from "@/config/pagos";
 import { useFormularioEdicion } from "@/hooks/useFormularioEdicion";
-import { ApiError } from "@/services/api/http";
+import { describirError, registrarCausa } from "@/services/api/errores";
+import { ApiError, esCancelada } from "@/services/api/http";
 import { COLORES } from "@/theme/paleta";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { Barbero, RolEquipo } from "@/types";
@@ -33,29 +34,83 @@ import { Suscripcion } from "../cuenta/api";
 import { useNegocio } from "../negocio/NegocioProvider";
 import {
   AVISO_SIN_REEMBOLSO,
-  calcularCargoNuevo,
+  maximoProfesionales,
   textoCargoNuevo,
 } from "../planes/cobro";
 import FuncionBloqueada from "../planes/FuncionBloqueada";
 import { useFunciones } from "../planes/funcionesContexto";
 import PlanesModal from "../planes/PlanesModal";
+import PanelEsperaPago from "../pagos/PanelEsperaPago";
+import { abrirPestanaPago, cerrarPestana, llevarAPasarela } from "../pagos/pestanaPago";
+import { useEsperaPago } from "../pagos/useEsperaPago";
 import { useSesion } from "../sesion/SesionProvider";
 import { useAvisarError } from "../sesion/useAvisarError";
 import { Personal } from "../sesion/usePersonal";
 import {
   actualizarProfesional,
   cambiarYoAtiendo,
+  cancelarInvitacion,
   crearProfesional,
   eliminarProfesional,
+  pagarCargoProfesional,
+  ProfesionalPendiente,
   subirFotoProfesional,
 } from "./api";
+import AtencionPendiente from "./AtencionPendiente";
+import { reglasNuevoIntegrante, rolYComisionNuevo } from "./reglasNuevoIntegrante";
+import {
+  avisoActivacion,
+  avisoAtencion,
+  esUrlPagoSegura,
+  fusionarActivos,
+  PagoPendiente,
+  resultadoAtencion,
+  resultadoCargo,
+  seCobraAlCrear,
+} from "./pendientes";
 import PrivacidadTelefonos from "./PrivacidadTelefonos";
+import { seguirAPasarela, TipoPasarela } from "./retornoPago";
+import TarjetaPendiente from "./TarjetaPendiente";
+import { usePendientes } from "./usePendientes";
 import { useYoAtiendo } from "./useYoAtiendo";
+import {
+  CampoEquipo,
+  campoDelError,
+  erroresIntegrante,
+  erroresMiPerfil,
+  ESPECIALIDAD_MAX,
+  NOMBRE_MAX,
+  porcentajeDe,
+  USUARIO_MAX,
+} from "./validacion";
 
 const ROLES = [
   { valor: "admin", etiqueta: "Administrador" },
   { valor: "empleado", etiqueta: "Empleado" },
 ] as const;
+
+// Cargo de un profesional que se paga en la pasarela: uno nuevo o la atención de alguien del equipo
+type CargoEnPago = { id: string; nombre: string; tipo: TipoPasarela; esYo: boolean };
+
+// Textos del panel de espera cuando el pago termina
+const textosEspera = (c: CargoEnPago | null) => {
+  if (!c) return { aprobado: { titulo: "", mensaje: "" }, rechazado: { titulo: "", mensaje: "" } };
+  const nombre = c.esYo ? "Tú" : c.nombre;
+  const aprobado =
+    c.tipo === "atencion"
+      ? c.esYo
+        ? { titulo: "¡Pago aprobado!", mensaje: "Ya atiendes clientes." }
+        : resultadoAtencion("aprobado", nombre)
+      : resultadoCargo("aprobado", nombre);
+  const sigue =
+    c.tipo === "atencion"
+      ? `${c.esYo ? "Sigues" : `${c.nombre} sigue`} en el equipo sin atender clientes`
+      : `${c.nombre} sigue pendiente de pago`;
+  return {
+    aprobado,
+    rechazado: { titulo: "Pago rechazado", mensaje: `No se cobró nada. ${sigue}. Puedes reintentar el pago o cancelarlo.` },
+  };
+};
 
 // Igual que el backend: un empleado atiende clientes por defecto; un administrador no
 const atiendePorDefecto = (rol: RolEquipo) => rol === "empleado";
@@ -117,7 +172,7 @@ export default function EquipoAdmin({
   const { barberos, setBarberos } = useNegocio();
   const { actualizarBarberoLogueado } = useSesion();
   const avisarError = useAvisarError();
-  const { incluida, planes } = useFunciones();
+  const { incluida, planes, datos: datosFunciones } = useFunciones();
   // Roles y comisiones son del plan Equipo en adelante; sin ellas esos campos no se envían
   const puedeRoles = incluida("roles");
   const puedeComisiones = incluida("comisiones");
@@ -145,11 +200,38 @@ export default function EquipoAdmin({
   const cuentaAdmin = !!personal.esCuentaAdmin;
   const yo = useYoAtiendo(token, cuentaAdmin);
   const [editandoMiPerfil, setEditandoMiPerfil] = useState(false);
+  // Integrante nuevo: rol y comisión salen del nivel que tendría el negocio con él (cambian al mover "Atiende
+  // clientes"). Al editar y en "Mi perfil" se valida contra el nivel actual, como siempre.
+  const esNuevo = !enEdicion && !editandoMiPerfil;
+  const reglasNuevo = reglasNuevoIntegrante(
+    datosFunciones
+      ? { nivelId: datosFunciones.nivel?.id, cobrados: datosFunciones.profesionales?.cobrados }
+      : null,
+    campos.atiendeClientes,
+    { roles: puedeRoles, comisiones: puedeComisiones },
+  );
+  const mostrarRol = esNuevo ? reglasNuevo.puedeAdmin : puedeRoles;
+  const mostrarComision = esNuevo ? reglasNuevo.puedeComision : puedeComisiones;
   const miPerfilId = yo.estado?.barberoId ?? null;
   const miPerfil = miPerfilId
     ? (barberos.find((b) => b.id === miPerfilId) ?? yo.estado?.perfil ?? null)
     : null;
   const atiendoYo = yo.estado?.atiendeClientes ?? false;
+  // Pendientes de pago (aparte de los barberos: no se editan ni se eligen en la agenda). Si un pago se aprobó
+  // mientras tanto, el integrante llega como activo y se suma a la lista del negocio (o reemplaza sus datos viejos).
+  const equipo = usePendientes(token, (activos) =>
+    setBarberos((prev) => fusionarActivos(prev, activos)),
+  );
+  // Integrante pendiente con una acción en curso (pagar o cancelar)
+  const [ocupadoId, setOcupadoId] = useState<string | null>(null);
+  // Cargo que se está pagando en otra pestaña: esta espera el resultado. Si se aprueba, el equipo se
+  // vuelve a consultar para mostrar a la persona activa o atendiendo clientes.
+  const [cargoEnPago, setCargoEnPago] = useState<CargoEnPago | null>(null);
+  const espera = useEsperaPago((estado) => {
+    equipo.recargar();
+    if (cargoEnPago?.esYo) yo.reintentar();
+    if (estado === "aprobado") onEquipoCambiado?.();
+  });
   // Los demás, con quien usa la app (un integrante administrador) primero
   const otros = barberos
     .filter((b) => b.id !== miPerfilId)
@@ -204,31 +286,21 @@ export default function EquipoAdmin({
 
   const validarYGuardar = async () => {
     const clave = campos.clave.trim();
-    const pct = campos.porcentaje.trim()
-      ? Number(campos.porcentaje)
-      : PORCENTAJE_POR_DEFECTO;
-    const nuevos = {
-      ...(!campos.nombre.trim()
-        ? { nombre: "Escribe el nombre del integrante." }
-        : {}),
-      ...(!campos.usuario.trim()
-        ? { usuario: "Escribe el usuario con el que entrará a la app." }
-        : {}),
-      ...(!enEdicion && !clave
-        ? { clave: "Escribe una contraseña nueva." }
-        : clave && !claveValida(clave)
-          ? { clave: MENSAJE_CLAVE }
-          : {}),
-      ...(puedeComisiones && (isNaN(pct) || pct < 0 || pct > 100)
-        ? { porcentaje: "Escribe un número de 0 a 100, por ejemplo 50." }
-        : {}),
-    };
+    const pct = porcentajeDe(campos.porcentaje, PORCENTAJE_POR_DEFECTO);
+    const nuevos = erroresIntegrante(campos, {
+      enEdicion: !!enEdicion,
+      conComision: mostrarComision,
+      porcentajePorDefecto: PORCENTAJE_POR_DEFECTO,
+      clave: { valida: claveValida, mensaje: MENSAJE_CLAVE },
+    });
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0) {
       foco.enfocarPrimero();
       return;
     }
 
+    // Pestaña de la pasarela abierta al confirmar el cobro; si al final no se usa, se cierra
+    let pestana: Window | null = null;
     // Antes de guardar: si suma un profesional al cobro, mostrar cuánto; si lo quita, avisar que no hay reembolso
     const sumaCobro =
       campos.atiendeClientes &&
@@ -240,23 +312,25 @@ export default function EquipoAdmin({
     if (!PAGOS_EN_APP) {
       // En el celular no se habla de cobros
     } else if (sumaCobro) {
-      const cobro =
-        planes && suscripcion
-          ? textoCargoNuevo(
-              calcularCargoNuevo(
-                planes,
-                suscripcion,
-                suscripcion.profesionalesCobrados,
-              ),
-            )
-          : "Esto suma un profesional a tu cobro.";
+      // El backend calcula el cargo (/funciones); sin ese dato no se muestra ningún monto
+      const proximo = datosFunciones?.proximoProfesional;
+      const cobro = textoCargoNuevo(proximo);
+      // Con cargo: al crear, el integrante queda pendiente hasta que se apruebe el pago; al editar, sigue en el
+      // equipo y empieza a atender cuando se apruebe
+      const activacion = enEdicion
+        ? avisoAtencion(campos.nombre.trim(), proximo)
+        : avisoActivacion(campos.nombre.trim(), proximo);
       const ok = await confirmar({
         titulo: "Sumar un profesional a tu cobro",
         mensaje: `${campos.nombre.trim()} atenderá clientes y cuenta como un profesional más.
-${cobro}`,
-        textoAceptar: "SUMAR Y GUARDAR",
+${cobro}${activacion ? `\n${activacion}` : ""}`,
+        textoAceptar: seCobraAlCrear(proximo)
+          ? "SUMAR Y PAGAR"
+          : "SUMAR Y GUARDAR",
       });
       if (!ok) return;
+      // Dentro del toque de "SUMAR Y PAGAR": la pestaña de la pasarela se abre ya, en blanco
+      if (seCobraAlCrear(proximo)) pestana = abrirPestanaPago();
     } else if (restaCobro) {
       const ok = await confirmar({
         titulo: "Dejar de cobrar a este profesional",
@@ -272,33 +346,63 @@ ${AVISO_SIN_REEMBOLSO}`,
       nombre: campos.nombre.trim(),
       usuario: campos.usuario.trim().toLowerCase(),
       especialidad: campos.especialidad.trim() || null,
-      ...(puedeComisiones ? { porcentajeGanancia: pct } : {}),
-      // Sin roles todos son empleados; al editar no se toca el rol que ya tenían
-      ...(puedeRoles
-        ? { rol: campos.rol }
-        : enEdicion
-          ? {}
-          : { rol: "empleado" as const }),
-      atiendeClientes: campos.atiendeClientes,
+      ...(enEdicion
+        ? {
+            ...(puedeComisiones ? { porcentajeGanancia: pct } : {}),
+            // Sin roles no se toca el rol que ya tenían
+            ...(puedeRoles ? { rol: campos.rol } : {}),
+            atiendeClientes: campos.atiendeClientes,
+          }
+        : rolYComisionNuevo(reglasNuevo, {
+            rol: campos.rol,
+            atiendeClientes: campos.atiendeClientes,
+            porcentaje: pct,
+          })),
       // Al editar, la contraseña vacía deja la actual
       ...(clave ? { clave } : {}),
     };
 
     try {
       if (enEdicion) {
-        reemplazar(await actualizarProfesional(token, enEdicion.id, datos));
+        const { profesional, pago } = await actualizarProfesional(
+          token,
+          enEdicion.id,
+          datos,
+        );
+        reemplazar(profesional);
+        equipo.cambiarAtencion(profesional.id, pago);
+        // Pidió atender clientes y eso tiene cargo: sigue sin atender hasta que se pague
+        if (pago && sumaCobro) {
+          cerrar();
+          seguirConAtencion(profesional.id, profesional.nombre, pago, false, pestana);
+          pestana = null;
+          return;
+        }
         avisar(
           "¡Actualizado!",
           `Los datos de "${datos.nombre}" han sido guardados.`,
           "exito",
         );
       } else {
-        const nuevo = await crearProfesional(token, datos);
-        setBarberos((prev) => [...prev, nuevo]);
+        const creado = await crearProfesional(token, datos);
         onEquipoCambiado?.();
+        if (creado.pendiente) {
+          // Con cargo: queda pendiente de pago (fuera de la agenda) y se sigue a la pasarela
+          const nuevo = creado.profesional;
+          equipo.setPendientes((prev) => [...prev, nuevo]);
+          cerrar();
+          if (datos.rol === "admin" || "porcentajeGanancia" in datos) {
+            avisar("Pendiente de pago", "El rol y la comisión se aplican cuando se apruebe el pago", "aviso");
+          }
+          irAPagar({ id: nuevo.id, nombre: nuevo.nombre, tipo: "profesional", esYo: false }, nuevo.pago, pestana);
+          pestana = null;
+          return;
+        }
+        const nuevo = creado.profesional;
+        setBarberos((prev) => [...prev, nuevo]);
         avisar(
           "¡Éxito!",
-          `${nuevo.nombre} registrado${puedeComisiones ? ` con ${nuevo.porcentajeGanancia}% de ganancia` : ""}. Entra con el usuario "${nuevo.usuario}".`,
+          `${nuevo.nombre} registrado${mostrarComision ? ` con ${nuevo.porcentajeGanancia}% de ganancia` : ""}. Entra con el usuario "${nuevo.usuario}".`,
           "exito",
         );
       }
@@ -308,10 +412,206 @@ ${AVISO_SIN_REEMBOLSO}`,
         avisarEquipoLleno((e as ApiError).message);
         return;
       }
-      avisarError(e, {
+      if (errorEnSuCampo(e, ["nombre", "usuario", "clave", "especialidad", "porcentaje"])) return;
+      avisarErrorPago(e, {
         titulo: "No se pudo guardar",
         tituloConflicto: "Usuario en uso",
       });
+    } finally {
+      cerrarPestana(pestana);
+    }
+  };
+
+  // Como avisarError, pero un 503 (pasarela sin configurar) muestra el mensaje del servidor:
+  // describirError lo cubre con un texto genérico de 5xx
+  const avisarErrorPago = (
+    e: unknown,
+    opciones: { titulo: string; tituloConflicto?: string },
+  ) => {
+    if (esCancelada(e)) return;
+    if (e instanceof ApiError && e.status === 503 && e.message) {
+      registrarCausa(opciones.titulo, e);
+      const { titulo } = describirError(e, {
+        ...opciones,
+        porDefecto: "Intenta de nuevo.",
+      });
+      avisar(titulo, e.message, "error");
+      return;
+    }
+    avisarError(e, opciones);
+  };
+
+  // Sigue a la pasarela con la orden del cargo (de un profesional nuevo o de la atención de alguien del equipo).
+  // En la web se abre en otra pestaña (pestana, abierta en blanco dentro del toque) y esta espera el resultado
+  // sin perder la sesión. Si el navegador bloqueó la pestaña, se va en esta misma: al volver,
+  // /pagar/<referencia> muestra el resultado y pide iniciar sesión. En el celular no se paga: queda pendiente
+  // hasta que se pague desde la web.
+  const irAPagar = (
+    cargo: CargoEnPago,
+    pago: { referencia: string; urlPago?: string },
+    pestana: Window | null,
+  ) => {
+    const { nombre } = cargo;
+    const atencion = cargo.tipo === "atencion";
+    if (!PAGOS_EN_APP) {
+      cerrarPestana(pestana);
+      avisar(
+        "Pendiente de activación",
+        atencion
+          ? `${nombre} empezará a atender clientes cuando se complete su activación desde la versión web.`
+          : `${nombre} quedará activo cuando se complete su activación desde la versión web.`,
+        "aviso",
+      );
+      return;
+    }
+    if (esUrlPagoSegura(pago.urlPago) && pestana && llevarAPasarela(pestana, pago.urlPago)) {
+      setCargoEnPago(cargo);
+      espera.iniciar(pago.referencia);
+      return;
+    }
+    cerrarPestana(pestana);
+    if (!seguirAPasarela(pago.referencia, pago.urlPago, cargo.tipo, nombre)) {
+      avisar(
+        "No se pudo iniciar el pago",
+        `La dirección de la pasarela de pago no es segura. No se cobró nada. ${
+          atencion
+            ? `${nombre} sigue sin atender clientes`
+            : `${nombre} quedó pendiente de pago`
+        }: puedes pagar desde la lista del equipo más tarde.`,
+        "error",
+      );
+    }
+  };
+
+  // Después de pedir atender clientes con cargo: a la pasarela si la orden está para pagar; si no (p. ej. su
+  // pago anterior fue rechazado), se avisa que siga desde la lista del equipo
+  const seguirConAtencion = (
+    id: string,
+    nombre: string,
+    pago: PagoPendiente,
+    esYo: boolean,
+    pestana: Window | null,
+  ) => {
+    if (pago.urlPago || !PAGOS_EN_APP) {
+      irAPagar({ id, nombre, tipo: "atencion", esYo }, pago, pestana);
+      return;
+    }
+    cerrarPestana(pestana);
+    avisar(
+      "Atención pendiente de pago",
+      `${esYo ? "Sigues" : `${nombre} sigue`} sin atender clientes: en la lista del equipo puedes pagar o cancelar el cargo.`,
+      "aviso",
+    );
+  };
+
+  // Pagar o reintentar el cargo de un pendiente o de alguien del equipo que pidió atender clientes. 404 (ya no
+  // tiene pago pendiente) y 409 (ya se aprobó) traen su motivo; se vuelve a consultar para mostrar el estado
+  // real. La pestaña de la pasarela se abre antes de esperar al backend, dentro del toque.
+  const pagarCargo = async (cargo: CargoEnPago) => {
+    if (ocupadoId) return;
+    const pestana = PAGOS_EN_APP ? abrirPestanaPago() : null;
+    setOcupadoId(cargo.id);
+    try {
+      const { pago } = await pagarCargoProfesional(token, cargo.id);
+      irAPagar(cargo, pago, pestana);
+    } catch (e) {
+      cerrarPestana(pestana);
+      avisarErrorPago(e, {
+        titulo: "No se pudo iniciar el pago",
+        tituloConflicto: "Pago ya aprobado",
+      });
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
+        equipo.recargar();
+        if (cargo.esYo) yo.reintentar();
+      }
+    } finally {
+      setOcupadoId(null);
+    }
+  };
+
+  const pagarAtencion = (id: string, nombre: string, esYo: boolean) =>
+    pagarCargo({ id, nombre, tipo: "atencion", esYo });
+
+  // Cancela el pago pendiente: sigue en el equipo sin atender clientes
+  const cancelarAtencion = async (id: string, nombre: string, esYo: boolean) => {
+    if (ocupadoId) return;
+    const ok = await confirmar({
+      titulo: "Cancelar el pago",
+      mensaje: `¿Deseas cancelar el pago para que ${
+        esYo ? "atiendas" : `${nombre} atienda`
+      } clientes? ${esYo ? "Seguirás" : "Seguirá"} en el equipo sin atender clientes.${
+        PAGOS_EN_APP
+          ? "\nSi ya pagaste y el pago está en proceso, espera a que se confirme antes de cancelar."
+          : ""
+      }`,
+      textoAceptar: "CANCELAR PAGO",
+      textoCancelar: "VOLVER",
+      destructivo: true,
+    });
+    if (!ok) return;
+    setOcupadoId(id);
+    try {
+      await cancelarInvitacion(token, id);
+      equipo.cambiarAtencion(id, null);
+      // El backend puede desactivar el perfil de "Yo también atiendo": se consulta de nuevo
+      if (esYo) yo.reintentar();
+      onEquipoCambiado?.();
+      avisar(
+        "Pago cancelado",
+        `${esYo ? "Sigues" : `${nombre} sigue`} en el equipo sin atender clientes.`,
+        "exito",
+      );
+    } catch (e) {
+      avisarError(e, {
+        titulo: "No se pudo cancelar",
+        tituloConflicto: "Ya atiende clientes",
+      });
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
+        equipo.recargar();
+        if (esYo) yo.reintentar();
+      }
+    } finally {
+      setOcupadoId(null);
+    }
+  };
+
+  const pagarPendiente = (p: ProfesionalPendiente) =>
+    pagarCargo({ id: p.id, nombre: p.nombre, tipo: "profesional", esYo: false });
+
+  const cancelarPendiente = async (p: ProfesionalPendiente) => {
+    if (ocupadoId) return;
+    const ok = await confirmar({
+      titulo: "Cancelar invitación",
+      mensaje: `¿Deseas cancelar la invitación de ${p.nombre}? No se activará y su usuario "${p.usuario}" quedará libre.${
+        PAGOS_EN_APP
+          ? "\nSi ya pagaste y el pago está en proceso, espera a que se confirme antes de cancelar."
+          : ""
+      }`,
+      textoAceptar: "CANCELAR INVITACIÓN",
+      textoCancelar: "VOLVER",
+      destructivo: true,
+    });
+    if (!ok) return;
+    setOcupadoId(p.id);
+    try {
+      await cancelarInvitacion(token, p.id);
+      equipo.setPendientes((prev) => prev.filter((x) => x.id !== p.id));
+      onEquipoCambiado?.();
+      avisar(
+        "Invitación cancelada",
+        `${p.nombre} ya no está en el equipo y su usuario quedó libre.`,
+        "exito",
+      );
+    } catch (e) {
+      avisarError(e, {
+        titulo: "No se pudo cancelar",
+        tituloConflicto: "Ya está activo",
+      });
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
+        equipo.recargar();
+      }
+    } finally {
+      setOcupadoId(null);
     }
   };
 
@@ -319,18 +619,12 @@ ${AVISO_SIN_REEMBOLSO}`,
   // ajusta el cobro) y nombre, especialidad y comisión por PATCH /equipo/:id
   const guardarMiPerfil = async () => {
     const conPerfil = !!miPerfil || campos.atiendeClientes;
-    const pct = campos.porcentaje.trim()
-      ? Number(campos.porcentaje)
-      : PORCENTAJE_POR_DEFECTO;
+    const pct = porcentajeDe(campos.porcentaje, PORCENTAJE_POR_DEFECTO);
     const nuevos = conPerfil
-      ? {
-          ...(!campos.nombre.trim()
-            ? { nombre: "Escribe tu nombre como lo verán tus clientes." }
-            : {}),
-          ...(puedeComisiones && (isNaN(pct) || pct < 0 || pct > 100)
-            ? { porcentaje: "Escribe un número de 0 a 100, por ejemplo 50." }
-            : {}),
-        }
+      ? erroresMiPerfil(campos, {
+          conComision: puedeComisiones,
+          porcentajePorDefecto: PORCENTAJE_POR_DEFECTO,
+        })
       : {};
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0) {
@@ -339,6 +633,8 @@ ${AVISO_SIN_REEMBOLSO}`,
     }
 
     const cambiaAtiende = campos.atiendeClientes !== atiendoYo;
+    // Pestaña de la pasarela abierta al confirmar el cobro; si al final no se usa, se cierra
+    let pestana: Window | null = null;
     if (cambiaAtiende && !campos.atiendeClientes) {
       const ok = await confirmar({
         titulo: "Dejar de atender clientes",
@@ -350,31 +646,33 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`.trim(),
       });
       if (!ok) return;
     } else if (cambiaAtiende && PAGOS_EN_APP) {
-      const cobro =
-        planes && suscripcion
-          ? textoCargoNuevo(
-              calcularCargoNuevo(
-                planes,
-                suscripcion,
-                suscripcion.profesionalesCobrados,
-              ),
-            )
-          : "Esto suma un profesional a tu cobro.";
+      // El backend calcula el cargo (/funciones); sin ese dato no se muestra ningún monto
+      const proximo = datosFunciones?.proximoProfesional;
+      const cobro = textoCargoNuevo(proximo);
+      // Con cargo, empieza a atender cuando se apruebe el pago
+      const atencion = avisoAtencion("Tú", proximo);
       const ok = await confirmar({
         titulo: "Sumar un profesional a tu cobro",
         mensaje: `Atender clientes tú también cuenta como un profesional más.
-${cobro}`,
-        textoAceptar: "SUMAR Y GUARDAR",
+${cobro}${atencion ? `\n${atencion}` : ""}`,
+        textoAceptar: seCobraAlCrear(proximo)
+          ? "SUMAR Y PAGAR"
+          : "SUMAR Y GUARDAR",
       });
       if (!ok) return;
+      // Dentro del toque de "SUMAR Y PAGAR": la pestaña de la pasarela se abre ya, en blanco
+      if (seCobraAlCrear(proximo)) pestana = abrirPestanaPago();
     }
 
     try {
       let perfil = miPerfil;
+      // Orden de la atención pendiente si pidió atender y eso tiene cargo
+      let pagoAtencion: PagoPendiente | null = null;
       if (cambiaAtiende) {
         const estado = await cambiarYoAtiendo(token, campos.atiendeClientes);
         yo.setEstado(estado);
         perfil = estado.perfil;
+        if (campos.atiendeClientes) pagoAtencion = estado.pago;
         if (perfil) reflejar(perfil);
         onEquipoCambiado?.();
       }
@@ -392,7 +690,7 @@ ${cobro}`,
             : {}),
         };
         if (Object.keys(datos).length > 0) {
-          const actualizado = await actualizarProfesional(
+          const { profesional: actualizado } = await actualizarProfesional(
             token,
             perfil.id,
             datos,
@@ -400,6 +698,12 @@ ${cobro}`,
           reflejar(actualizado);
           yo.setEstado((e) => (e ? { ...e, perfil: actualizado } : e));
         }
+      }
+      if (pagoAtencion && perfil) {
+        cerrar();
+        seguirConAtencion(perfil.id, perfil.nombre, pagoAtencion, true, pestana);
+        pestana = null;
+        return;
       }
       avisar(
         "¡Actualizado!",
@@ -416,11 +720,25 @@ ${cobro}`,
         avisarEquipoLleno((e as ApiError).message);
         return;
       }
+      if (errorEnSuCampo(e, ["nombre", "especialidad", "porcentaje"])) return;
       avisarError(e, {
         titulo: "No se pudo guardar",
         tituloConflicto: "No se pudo activar",
       });
+    } finally {
+      cerrarPestana(pestana);
     }
+  };
+
+  // Un 400 de validación del backend va debajo de su campo (con el foco ahí) si se sabe cuál es; si
+  // no, false y se muestra la ventana de error
+  const errorEnSuCampo = (e: unknown, visibles: CampoEquipo[]) => {
+    if (!(e instanceof ApiError) || e.status !== 400 || !e.message) return false;
+    const campo = campoDelError(e.message, visibles);
+    if (!campo) return false;
+    setErrores({ [campo]: e.message });
+    foco.enfocarPrimero();
+    return true;
   };
 
   // Mensaje del backend: el negocio ya tiene el máximo de profesionales
@@ -505,7 +823,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
               "Tu equipo: "
             )}
             {suscripcion.profesionalesCobrados} de{" "}
-            {planes?.maximoProfesionales ?? 10} profesionales que atienden
+            {maximoProfesionales(planes, suscripcion)} profesionales que atienden
             clientes · nivel {suscripcion.planEquipo.nombre}.
           </Text>
           <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
@@ -540,6 +858,28 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
         ayuda="Abre una ventana para agregar a alguien al equipo"
         onPress={alternar}
         style={styles.nuevo}
+      />
+
+      {/* Pago en otra pestaña: esta espera el resultado */}
+      <PanelEsperaPago
+        espera={espera.espera}
+        {...textosEspera(cargoEnPago)}
+        onVerificar={espera.verificar}
+        onCerrar={() => {
+          // Si canceló la espera, la lista muestra el estado real del pago
+          if (espera.espera?.estado !== "aprobado" && espera.espera?.estado !== "rechazado") equipo.recargar();
+          espera.cerrar();
+          setCargoEnPago(null);
+        }}
+        onReintentar={
+          cargoEnPago
+            ? () => {
+                const cargo = cargoEnPago;
+                espera.cerrar();
+                void pagarCargo(cargo);
+              }
+            : undefined
+        }
       />
 
       {/* Crear y editar en una ventana: la lista de abajo no se mueve */}
@@ -638,7 +978,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
               placeholder="ej: Carlos Gómez"
               autoCapitalize="words"
               autoComplete="off"
-              maxLength={100}
+              maxLength={NOMBRE_MAX}
               value={campos.nombre}
               onChangeText={cambiar("nombre")}
             />
@@ -655,7 +995,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="off"
-                maxLength={50}
+                maxLength={USUARIO_MAX}
                 value={campos.usuario}
                 onChangeText={cambiar("usuario")}
               />
@@ -678,7 +1018,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                 value={campos.clave}
                 onChangeText={cambiar("clave")}
               />
-              {puedeRoles ? (
+              {mostrarRol ? (
                 <>
                   <Desplegable
                     etiqueta="Rol"
@@ -692,8 +1032,23 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                     onCambiar={(rol) => {
                       cambiar("rol")(rol);
                       // En un integrante nuevo, el interruptor sigue el valor por defecto del rol
-                      if (!enEdicion)
-                        cambiar("atiendeClientes")(atiendePorDefecto(rol));
+                      if (!enEdicion) {
+                        // Un administrador nuevo no atiende por defecto, salvo que sin atender ya no pueda serlo
+                        const atiende = atiendePorDefecto(rol);
+                        cambiar("atiendeClientes")(
+                          rol === "admin" &&
+                            !atiende &&
+                            !reglasNuevoIntegrante(
+                              datosFunciones
+                                ? { nivelId: datosFunciones.nivel?.id, cobrados: datosFunciones.profesionales?.cobrados }
+                                : null,
+                              false,
+                              { roles: puedeRoles, comisiones: puedeComisiones },
+                            ).puedeAdmin
+                            ? true
+                            : atiende,
+                        );
+                      }
                     }}
                   />
                   <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
@@ -707,6 +1062,7 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                   funcion="roles"
                   nombre="Roles de administrador y empleado"
                   detalle="Mientras tanto, todos los integrantes son empleados."
+                  enLinea
                 />
               )}
               <View
@@ -750,14 +1106,15 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
             <>
               <CampoTexto
                 etiqueta="Especialidad (opcional)"
+                error={errores.especialidad}
                 ayuda="Lo que mejor hace, se muestra a los clientes"
                 placeholder="ej: Colorimetría · Manicure"
                 autoCapitalize="sentences"
-                maxLength={100}
+                maxLength={ESPECIALIDAD_MAX}
                 value={campos.especialidad}
                 onChangeText={cambiar("especialidad")}
               />
-              {puedeComisiones ? (
+              {mostrarComision ? (
                 <CampoTexto
                   etiqueta={editandoMiPerfil ? "Tu comisión (%)" : "Comisión (%)"}
                   error={errores.porcentaje}
@@ -772,11 +1129,14 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                   value={campos.porcentaje}
                   onChangeText={cambiar("porcentaje")}
                 />
-              ) : (
+              ) : editandoMiPerfil ? null : (
+                // En "Mi perfil" no se muestra: sin comisiones el negocio tiene un solo profesional
+                // (tú), y la comisión de uno mismo no aplica
                 <FuncionBloqueada
                   funcion="comisiones"
                   nombre="Comisiones y pago a profesionales"
                   detalle="Mientras tanto, la comisión de cada integrante queda en el valor inicial (50 %)."
+                  enLinea
                 />
               )}
             </>
@@ -877,6 +1237,21 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                         : ""}
                     </Text>
                   ) : null}
+                  {miPerfil && yo.estado.pago ? (
+                    <AtencionPendiente
+                      nombre={miPerfil.nombre}
+                      esYo
+                      pago={yo.estado.pago}
+                      pagosEnApp={PAGOS_EN_APP}
+                      ocupado={ocupadoId !== null}
+                      onPagar={() =>
+                        pagarAtencion(miPerfil.id, miPerfil.nombre, true)
+                      }
+                      onCancelar={() =>
+                        cancelarAtencion(miPerfil.id, miPerfil.nombre, true)
+                      }
+                    />
+                  ) : null}
                 </>
               )}
             </View>
@@ -941,6 +1316,19 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
                   Usuario: {b.usuario}
                 </Text>
               ) : null}
+              {equipo.atenciones[b.id] ? (
+                <AtencionPendiente
+                  nombre={b.nombre}
+                  esYo={soyYo(b.id)}
+                  pago={equipo.atenciones[b.id]}
+                  pagosEnApp={PAGOS_EN_APP}
+                  ocupado={ocupadoId !== null}
+                  onPagar={() => pagarAtencion(b.id, b.nombre, soyYo(b.id))}
+                  onCancelar={() =>
+                    cancelarAtencion(b.id, b.nombre, soyYo(b.id))
+                  }
+                />
+              ) : null}
             </View>
 
             <View style={styles.acciones}>
@@ -964,6 +1352,41 @@ ${PAGOS_EN_APP ? AVISO_SIN_REEMBOLSO : ""}`
           </TarjetaFila>
         ))}
       </Cuadricula>
+
+      {equipo.error ? (
+        <View style={styles.errorPendientes}>
+          <Text style={[styles.usuario, { color: colors.peligroTexto }]}>
+            No se pudieron cargar los pendientes de pago. {equipo.error}
+          </Text>
+          <Boton
+            titulo="REINTENTAR"
+            ayuda="Vuelve a cargar los integrantes pendientes de pago"
+            variante="secundario"
+            onPress={equipo.recargar}
+            style={styles.reintentar}
+          />
+        </View>
+      ) : null}
+      {equipo.pendientes.length > 0 ? (
+        <>
+          <TituloSeccion style={styles.tituloLista}>
+            {PAGOS_EN_APP ? "PENDIENTES DE PAGO" : "PENDIENTES DE ACTIVACIÓN"}{" "}
+            ({equipo.pendientes.length})
+          </TituloSeccion>
+          <Cuadricula>
+            {equipo.pendientes.map((p) => (
+              <TarjetaPendiente
+                key={p.id}
+                profesional={p}
+                pagosEnApp={PAGOS_EN_APP}
+                ocupado={ocupadoId !== null}
+                onPagar={() => pagarPendiente(p)}
+                onCancelar={() => cancelarPendiente(p)}
+              />
+            ))}
+          </Cuadricula>
+        </>
+      ) : null}
     </>
   );
 }
@@ -996,4 +1419,5 @@ const styles = StyleSheet.create({
   },
   reintentar: { marginTop: 8 },
   cargandoYo: { alignSelf: "flex-start", marginTop: 6 },
+  errorPendientes: { marginTop: 12 },
 });

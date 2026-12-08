@@ -3,17 +3,18 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
 import CampoTexto from "@/components/ui/CampoTexto";
-import Insignia from "@/components/ui/Insignia";
 import Selector from "@/components/ui/Selector";
 import Tocable from "@/components/ui/Tocable";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { avisar } from "@/utils/dialogos";
 import { EstadoPqrs, obtenerPqrs, PqrsAdmin, responderPqrs } from "./api";
 import EstadoCarga from "./components/EstadoCarga";
+import InsigniaEstado from "./components/InsigniaEstado";
 import Ficha from "./components/Ficha";
 import { ESTADOS_PQRS, formatearFecha, TIPOS_PQRS } from "./formato";
 import { useSuperadmin } from "./SuperadminContext";
 import { useCargar } from "./useCargar";
+import { useCelular } from "./useCelular";
 
 const OPCIONES_ESTADO = [
   { id: "recibida", label: "Recibida" },
@@ -29,6 +30,7 @@ type Props = { radicado: string; onVolver: () => void };
 // Detalle de una PQRS: el mensaje, quién la envió y el formulario para cambiar el estado y responder
 export default function DetallePqrs({ radicado, onVolver }: Props) {
   const { colors } = useAppTheme();
+  const celular = useCelular();
   const { datos: p, cargando, error, recargar } = useCargar(
     (token, signal) => obtenerPqrs(token, radicado, signal),
     radicado,
@@ -49,19 +51,19 @@ export default function DetallePqrs({ radicado, onVolver }: Props) {
       <EstadoCarga cargando={cargando} error={error} hayDatos={p !== null} onReintentar={recargar}>
         {p ? (
           <View>
-            <View style={styles.titulo}>
-              <View style={styles.nombre}>
-                <Text accessibilityRole="header" style={[styles.h1, { color: colors.textPrimary }]}>
+            <View style={[styles.titulo, celular && styles.tituloCelular]}>
+              <View style={celular ? undefined : styles.nombre}>
+                <Text accessibilityRole="header" style={[styles.h1, celular && styles.h1Celular, { color: colors.textPrimary }]}>
                   {p.radicado}
                 </Text>
                 <Text style={[styles.subtitulo, { color: colors.textSecondary }]}>
                   {TIPOS_PQRS[p.tipo] ?? p.tipo} · recibida {formatearFecha(p.creadaEn, true)}
                 </Text>
               </View>
-              <Insignia texto={ESTADOS_PQRS[p.estado].texto} color={ESTADOS_PQRS[p.estado].color} />
+              <InsigniaEstado {...ESTADOS_PQRS[p.estado]} />
             </View>
 
-            <View style={styles.rejilla}>
+            <View style={[styles.rejilla, celular && styles.rejillaCelular]}>
               <Ficha
                 titulo="Quién la envió"
                 filas={[
@@ -72,7 +74,7 @@ export default function DetallePqrs({ radicado, onVolver }: Props) {
                 ]}
               />
               <View
-                style={[styles.mensaje, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}
+                style={[styles.mensaje, celular && styles.mensajeCelular, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}
               >
                 <Text style={[styles.etiqueta, { color: colors.primaryText }]}>MENSAJE</Text>
                 <Text selectable style={[styles.cuerpo, { color: colors.textPrimary }]}>
@@ -102,6 +104,7 @@ export default function DetallePqrs({ radicado, onVolver }: Props) {
 
 function FormularioRespuesta({ pqrs, onGuardada }: { pqrs: PqrsAdmin; onGuardada: () => void }) {
   const { colors } = useAppTheme();
+  const celular = useCelular();
   const { token, avisarError } = useSuperadmin();
   const [estado, setEstado] = useState<EstadoPqrs>(pqrs.estado);
   const [respuesta, setRespuesta] = useState("");
@@ -125,7 +128,7 @@ function FormularioRespuesta({ pqrs, onGuardada }: { pqrs: PqrsAdmin; onGuardada
   };
 
   return (
-    <View style={[styles.formulario, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
+    <View style={[styles.formulario, celular && styles.formularioCelular, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
       <Text accessibilityRole="header" style={[styles.etiqueta, { color: colors.primaryText }]}>
         CAMBIAR ESTADO Y RESPONDER
       </Text>
@@ -145,7 +148,7 @@ function FormularioRespuesta({ pqrs, onGuardada }: { pqrs: PqrsAdmin; onGuardada
         ayuda="Guarda el estado y la respuesta de la PQRS"
         deshabilitado={enviando}
         onPress={guardar}
-        style={styles.guardar}
+        style={celular ? styles.guardarCelular : styles.guardar}
       />
     </View>
   );
@@ -166,4 +169,11 @@ const styles = StyleSheet.create({
   formulario: { marginTop: 16, borderWidth: 1, borderRadius: 12, padding: 20, maxWidth: 720 },
   respuesta: { minHeight: 120, textAlignVertical: "top" },
   guardar: { marginTop: 8, alignSelf: "flex-start", minWidth: 200 },
+  // Celular: todo en una columna; el mensaje y el formulario a todo el ancho y Guardar también
+  tituloCelular: { flexDirection: "column", alignItems: "flex-start", gap: 8 },
+  h1Celular: { fontSize: 22 },
+  rejillaCelular: { flexDirection: "column", flexWrap: "nowrap", gap: 12 },
+  mensajeCelular: { flexBasis: "auto", padding: 16 },
+  formularioCelular: { marginTop: 12, padding: 16 },
+  guardarCelular: { marginTop: 8 },
 });

@@ -7,8 +7,10 @@ import Encabezado from "./components/Encabezado";
 import EstadoCarga from "./components/EstadoCarga";
 import Paginacion from "./components/Paginacion";
 import Tabla, { Columna } from "./components/Tabla";
-import { FILTROS_ACCION, formatearFecha, nombreAccion, resumirDetalle } from "./formato";
+import TarjetaLista, { ListaTarjetas } from "./components/TarjetaLista";
+import { FILTROS_ACCION, formatearFecha, nombreAccion, nombreActor, resumirDetalle } from "./formato";
 import { useCargar } from "./useCargar";
+import { MARGEN_CELULAR, useCelular } from "./useCelular";
 
 const POR_PAGINA = 25;
 
@@ -17,6 +19,7 @@ type Filtro = AccionActividad | "todas";
 // Actividad: registro de lo que ha hecho el superadministrador (solo se agregan filas)
 export default function ActividadSuperadmin() {
   const { colors } = useAppTheme();
+  const celular = useCelular();
   const [accion, setAccion] = useState<Filtro>("todas");
   const [pagina, setPagina] = useState(1);
 
@@ -31,6 +34,7 @@ export default function ActividadSuperadmin() {
       clave: "fecha",
       titulo: "Fecha",
       ancho: 2,
+      minimo: 168,
       render: (a) => <Text style={[styles.texto, { color: colors.textPrimary }]}>{formatearFecha(a.fecha, true)}</Text>,
     },
     {
@@ -73,12 +77,26 @@ export default function ActividadSuperadmin() {
       titulo: "Quién",
       ancho: 2.4,
       render: (a) => (
-        <Text numberOfLines={1} style={[styles.texto, { color: colors.textSecondary }]}>
-          {a.superadmin}
+        <Text style={[styles.texto, { color: colors.textSecondary }]}>
+          {nombreActor(a.superadmin)}
         </Text>
       ),
     },
   ];
+
+  // Celular: acción y fecha arriba; debajo el negocio, el detalle y quién la hizo
+  const tarjeta = (a: ActividadItem) => (
+    <TarjetaLista
+      key={a.id}
+      titulo={nombreAccion(a.accion)}
+      subtitulo={formatearFecha(a.fecha, true)}
+      datos={[
+        { dato: "Negocio o referencia", valor: a.negocio ? `${a.negocio.nombre} (${a.negocio.codigoAcceso})` : (a.referencia ?? "—") },
+        { dato: "Detalle y motivo", valor: [resumirDetalle(a.accion, a.detalle), a.motivo].filter(Boolean).join(" · ") || "—" },
+        { dato: "Quién", valor: nombreActor(a.superadmin) },
+      ]}
+    />
+  );
 
   return (
     <View>
@@ -87,6 +105,8 @@ export default function ActividadSuperadmin() {
         subtitulo="Registro de acciones del superadministrador. No se puede editar ni borrar."
       />
       <Chips
+        // En el celular la fila se desplaza de borde a borde de la pantalla
+        margenLateral={celular ? MARGEN_CELULAR : undefined}
         opciones={FILTROS_ACCION}
         valor={accion}
         onCambiar={(id) => {
@@ -98,12 +118,17 @@ export default function ActividadSuperadmin() {
         <EstadoCarga cargando={cargando} error={error} hayDatos={datos !== null} onReintentar={recargar}>
           {datos ? (
             <>
-              <Tabla
-                columnas={columnas}
-                filas={datos.datos}
-                clave={(a) => a.id}
-                vacio="Todavía no hay acciones registradas."
-              />
+              {celular ? (
+                <ListaTarjetas vacio="Todavía no hay acciones registradas.">{datos.datos.map(tarjeta)}</ListaTarjetas>
+              ) : (
+                <Tabla
+                  titulo="Actividad"
+                  columnas={columnas}
+                  filas={datos.datos}
+                  clave={(a) => a.id}
+                  vacio="Todavía no hay acciones registradas."
+                />
+              )}
               <Paginacion total={datos.total} pagina={datos.pagina} limite={datos.limite} onCambiar={setPagina} />
             </>
           ) : null}

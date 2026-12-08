@@ -117,7 +117,7 @@ export type Suscripcion = {
   // Plan por tamaño de equipo (también en la prueba). "plan" es el periodo
   planEquipo: { id: IdPlanEquipo; nombre: string; cupo: number };
   cupoUsado: number; // profesionales cobrados (los que atienden clientes)
-  cupoDisponible: number; // cuántos más se pueden agregar (hasta 10)
+  cupoDisponible: number; // cuántos más se pueden agregar (hasta el máximo de la tarifa vigente)
   // Profesionales que atienden clientes hoy (igual a cupoUsado)
   profesionalesCobrados: number;
   // Profesionales que cubre lo ya pagado en el periodo

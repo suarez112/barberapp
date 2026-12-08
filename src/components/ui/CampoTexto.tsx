@@ -179,8 +179,14 @@ const styles = StyleSheet.create({
   // Sin borde ni alto propio: el borde, el tamaño y el color de enfoque son solo de la caja
   texto: {
     flex: 1,
+    // En web el <input> trae un ancho propio: sin minWidth 0 no se encoge y empuja
+    // el ojo (o lo que vaya a la derecha) fuera de la caja en pantallas estrechas
+    minWidth: 0,
     alignSelf: "stretch",
     borderWidth: 0,
+    // Esquinas de la caja (8) menos su borde (2): el fondo del autocompletado del navegador
+    // sigue la curva en vez de asomar con esquinas rectas
+    borderRadius: 6,
     paddingHorizontal: 14,
     paddingVertical: 0,
     fontSize: Platform.OS === "web" ? 16 : 15,
