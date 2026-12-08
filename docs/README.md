@@ -10,5 +10,6 @@ Léelo solo cuando la tarea lo necesite.
 - [funciones-panel.md](funciones-panel.md) — Equipo, Planes, Cartera, Agenda, Clientes, Bloqueos, mapa, cancelaciones. Leer al cambiar una función del panel.
 - [superadmin.md](superadmin.md) — panel web del dueño de la plataforma. Leer al tocar `/superadmin`.
 - [pagos-wompi.md](pagos-wompi.md) — pago del plan y del cargo de un profesional (nuevo o que empieza a atender) con Wompi (solo web), pago en otra pestaña, ruta de vuelta y cómo probarlo. Leer al tocar `/pagar` o los pagos.
+- [hallazgos-pospuestos.md](hallazgos-pospuestos.md) — hallazgos de revisión que se dejaron para después. Leer al retomar esa revisión.
 - [despliegue-render.md](despliegue-render.md) — publicar la web en Render y Cloudflare. Leer al desplegar.
 - `referencias/` y `diseno/` — imagen de referencia de la intro y página principal de diseño.
