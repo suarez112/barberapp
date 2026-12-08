@@ -172,6 +172,29 @@ test("un error de red no corta la espera; el límite del backend (429) la pausa"
   assert.deepEqual(estados, ["pausada", "aprobado"]);
 });
 
+test("en pausa, verificar a mano con respuesta pendiente o error de red no reanuda la consulta automática", async () => {
+  const limite = Object.assign(new Error("Demasiadas consultas"), { status: 429 });
+  const b = backend([limite, "pendiente", new Error("red"), "rechazado"]);
+  const { espera, avanzar, estados, programados } = iniciar({
+    consultar: b.consultar,
+    esLimite: (e) => e.status === 429,
+  });
+  await avanzar(4000);
+  assert.deepEqual(estados, ["pausada"]);
+  espera.verificarAhora();
+  await avanzar(0);
+  assert.equal(espera.estado(), "pausada", "pendiente deja la espera en pausa");
+  assert.equal(programados(), 0, "y no programa otra consulta");
+  espera.verificarAhora();
+  await avanzar(0);
+  assert.equal(espera.estado(), "pausada", "un error de red también la deja en pausa");
+  await avanzar(MAXIMO_ESPERA_MS);
+  assert.equal(b.llamadas.length, 3, "no consulta sola");
+  espera.verificarAhora();
+  await avanzar(0);
+  assert.deepEqual(estados, ["pausada", "rechazado"]);
+});
+
 test("el aviso de regreso llega a la pestaña que espera esa referencia y ella responde", async () => {
   const recibidos = [];
   const dejar = escucharRegreso("AGD-1", (id) => recibidos.push(id));

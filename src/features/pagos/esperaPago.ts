@@ -84,6 +84,8 @@ export function crearEsperaPago({
   const consulta = async () => {
     if (detenida || controlador) return;
     cancelarTemporizador();
+    // En pausa o agotada solo se verifica a mano: un resultado no final no reanuda la consulta automática
+    const soloManual = estado === "pausada" || estado === "agotado";
     const propio = new AbortController();
     controlador = propio;
     let resultado: EstadoPago | null = null;
@@ -102,6 +104,7 @@ export function crearEsperaPago({
       cambiar(resultado);
       return;
     }
+    if (soloManual) return;
     if (limite) {
       cambiar("pausada");
       return;
