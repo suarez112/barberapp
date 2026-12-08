@@ -35,7 +35,14 @@ const NADA = { accion: "nada" } as const;
 
 export function decidirToqueCelda<B>(e: Entrada<B>): ToqueCelda<B> {
   const { fila, modo, casilla, libre } = e;
-  if (!e.abierto) return NADA;
+  if (!e.abierto) {
+    // Día cerrado: no se bloquea nada nuevo, pero un bloqueo que quedó (p. ej. de antes de cerrarlo) se libera
+    if (e.guardandoEn(fila.ini, fila.fin)) return NADA;
+    const existente = e.buscarBloqueo(modo, fila.ini, fila.fin);
+    if (!existente) return NADA;
+    const t = e.tramoDe(existente);
+    return { accion: "liberar", bloqueo: existente, soloEstaCasilla: t.ini >= fila.ini && t.fin <= fila.fin };
+  }
   // Intervalo que de verdad se bloquearía: filas distintas pueden dar el mismo tramo libre, así que las
   // comprobaciones van sobre él (sin tramo, sobre la fila: p. ej. un bloqueo fuera de la malla)
   const efectivo = libre ? { ini: libre.inicio, fin: libre.fin } : fila;

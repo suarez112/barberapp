@@ -45,3 +45,18 @@ test("otra fila que da el mismo tramo libera el bloqueo que ya existe en vez de 
     soloEstaCasilla: true,
   });
 });
+
+test("en un día cerrado, tocar un bloqueo que quedó lo libera", () => {
+  const existente = { tipo: "semanal", ini: 540, fin: 560 };
+  assert.deepEqual(tocar({ fila: { ini: 540, fin: 560 }, modo: "semanal", bloqueos: [existente], dia: null }), {
+    accion: "liberar",
+    bloqueo: existente,
+    soloEstaCasilla: true,
+  });
+});
+
+test("en un día cerrado no se crea un bloqueo nuevo ni se libera dos veces", () => {
+  assert.deepEqual(tocar({ fila: { ini: 540, fin: 560 }, dia: null }), { accion: "nada" });
+  const liberando = [{ tipo: "fecha", ini: 540, fin: 560, guardando: true }];
+  assert.deepEqual(tocar({ fila: { ini: 540, fin: 560 }, bloqueos: liberando, dia: null }), { accion: "nada" });
+});
