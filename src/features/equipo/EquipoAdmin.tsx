@@ -62,6 +62,7 @@ import {
   avisoActivacion,
   avisoAtencion,
   esUrlPagoSegura,
+  fusionarActivos,
   PagoPendiente,
   resultadoAtencion,
   resultadoCargo,
@@ -217,12 +218,9 @@ export default function EquipoAdmin({
     : null;
   const atiendoYo = yo.estado?.atiendeClientes ?? false;
   // Pendientes de pago (aparte de los barberos: no se editan ni se eligen en la agenda). Si un pago se aprobó
-  // mientras tanto, el integrante llega como activo y se suma a la lista del negocio.
+  // mientras tanto, el integrante llega como activo y se suma a la lista del negocio (o reemplaza sus datos viejos).
   const equipo = usePendientes(token, (activos) =>
-    setBarberos((prev) => {
-      const nuevos = activos.filter((a) => !prev.some((b) => b.id === a.id));
-      return nuevos.length ? [...prev, ...nuevos] : prev;
-    }),
+    setBarberos((prev) => fusionarActivos(prev, activos)),
   );
   // Integrante pendiente con una acción en curso (pagar o cancelar)
   const [ocupadoId, setOcupadoId] = useState<string | null>(null);

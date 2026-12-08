@@ -6,6 +6,7 @@ import {
   clavePagoProfesional,
   esUrlPagoSegura,
   etiquetaPendiente,
+  fusionarActivos,
   resultadoCargo,
   seCobraAlCrear,
   separarEquipo,
@@ -76,4 +77,21 @@ test("resultado del cargo al volver de la pasarela", () => {
 
 test("la clave del recordatorio incluye la referencia", () => {
   assert.equal(clavePagoProfesional("AGD-9"), "pagoProfesional:AGD-9");
+});
+
+test("los activos refrescados reemplazan por id a los guardados y se suman los nuevos", () => {
+  const prev = [
+    { id: "a", nombre: "Ana", atiendeClientes: false },
+    { id: "b", nombre: "Beto", atiendeClientes: true },
+  ];
+  const activos = [
+    { id: "a", nombre: "Ana", atiendeClientes: true },
+    { id: "c", nombre: "Carla", atiendeClientes: true },
+  ];
+  assert.deepEqual(fusionarActivos(prev, activos), [
+    { id: "a", nombre: "Ana", atiendeClientes: true },
+    { id: "b", nombre: "Beto", atiendeClientes: true },
+    { id: "c", nombre: "Carla", atiendeClientes: true },
+  ]);
+  assert.equal(fusionarActivos(prev, []), prev, "sin activos la lista no cambia");
 });

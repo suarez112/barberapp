@@ -30,6 +30,16 @@ export const separarEquipo = <T extends ConEstado>(lista: T[]) => {
   return { activos, pendientes };
 };
 
+// Suma los activos de GET /equipo a la lista del negocio: los que ya estaban se reemplazan por su versión
+// nueva (p. ej. atiendeClientes al aprobarse el pago) y los de id nuevo se agregan al final
+export const fusionarActivos = <T extends { id: string }>(prev: T[], activos: T[]): T[] => {
+  if (!activos.length) return prev;
+  const porId = new Map(activos.map((a) => [a.id, a]));
+  const actualizados = prev.map((b) => porId.get(b.id) ?? b);
+  const nuevos = activos.filter((a) => !prev.some((b) => b.id === a.id));
+  return [...actualizados, ...nuevos];
+};
+
 // Orden de pago de quien tiene la atención pendiente (null si no la tiene)
 export const pagoDeAtencion = (m: ConEstado): PagoPendiente | null =>
   m.estado === "atencion_pendiente_pago" && m.pago ? m.pago : null;
