@@ -84,7 +84,12 @@ test("validarTarifa arma lo que espera el backend", () => {
     maxProfesionales: 10,
     motivo: "PRUEBA ajuste",
   });
-  const programada = validarTarifa({ ...base, desde: "fecha", fecha: "2027-01-01", hora: "06:00" }, "America/Bogota");
+  // "Ahora" fijo y anterior a la fecha programada: la prueba no depende del reloj real
+  const programada = validarTarifa(
+    { ...base, desde: "fecha", fecha: "2027-01-01", hora: "06:00" },
+    "America/Bogota",
+    new Date("2026-12-04T15:00:00Z"),
+  );
   assert.equal(programada.datos.vigenteDesde, "2027-01-01T06:00:00-05:00");
 });
 
