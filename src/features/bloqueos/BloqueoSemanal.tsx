@@ -37,6 +37,7 @@ import {
   NuevoBloqueo,
   obtenerCalendarioBloqueos,
 } from "./api";
+import { decidirToqueCelda } from "./toqueCelda";
 
 // Casillas de al menos 44 x 44 px (mínimo táctil), separadas MARGEN_CASILLA por lado
 const LADO_CASILLA = 44;
@@ -407,22 +408,7 @@ export default function BloqueoSemanal({
     const ini = fila.ini;
     const fin = finDe(dia.diaSemana, fila);
     const horarioDia = horarioDe(dia.diaSemana);
-    if (!horarioDia) return;
-    if (guardandoEn(dia, ini, fin)) return; // espera la respuesta del servidor
-    const otro: Modo = modo === "fecha" ? "semanal" : "fecha";
-    const diaTramo = { inicio: horarioDia.ini, fin: horarioDia.fin };
-    // La casilla de las horas de reserva de ese día que contiene la fila
-    const casilla = tramoAlTocar(diaTramo, paso, ini, []);
-    const existente = buscarBloqueo(dia, modo, ini, fin);
-    if (existente) {
-      const t = tramo(existente);
-      liberar(existente, !!casilla && t.ini >= casilla.inicio && t.fin <= casilla.fin);
-      return;
-    }
-    if (buscarBloqueo(dia, otro, ini, fin)) {
-      avisarOtroModo(otro);
-      return;
-    }
+    const diaTramo = horarioDia && { inicio: horarioDia.ini, fin: horarioDia.fin };
     // "Solo ese día" puede quedar pegado a una cita (empieza cuando termina o termina cuando empieza);
     // "Cada semana" no, porque las citas cambian de una semana a otra
     const citasDia =
@@ -431,25 +417,46 @@ export default function BloqueoSemanal({
             .filter((c) => c.fecha === dia.fecha)
             .map((c) => ({ inicio: horario24AMinutos(c.horaInicio), fin: horario24AMinutos(c.horaFin) }))
         : [];
-    const libre = tramoAlTocar(diaTramo, paso, ini, citasDia);
-    if (!casilla || !libre || (modo === "semanal" && hayCita(dia.fecha, casilla.inicio, casilla.fin))) {
-      avisar(
-        "Hay una cita en ese horario",
-        "Elige un horario libre para bloquear.",
-        "aviso",
-      );
-      return;
+    const toque = decidirToqueCelda<Bloqueo>({
+      fila: { ini, fin },
+      modo,
+      abierto: !!diaTramo,
+      // La casilla de las horas de reserva de ese día que contiene la fila, y lo libre de ella
+      casilla: diaTramo ? tramoAlTocar(diaTramo, paso, ini, []) : null,
+      libre: diaTramo ? tramoAlTocar(diaTramo, paso, ini, citasDia) : null,
+      pasado: modo === "fecha" && dia.fecha < hoy,
+      guardandoEn: (a, b) => guardandoEn(dia, a, b),
+      buscarBloqueo: (tipo, a, b) => buscarBloqueo(dia, tipo, a, b),
+      tramoDe: tramo,
+      hayCita: (a, b) => hayCita(dia.fecha, a, b),
+    });
+    switch (toque.accion) {
+      case "liberar":
+        liberar(toque.bloqueo, toque.soloEstaCasilla);
+        return;
+      case "otroModo":
+        avisarOtroModo(toque.modo);
+        return;
+      case "cita":
+        avisar(
+          "Hay una cita en ese horario",
+          "Elige un horario libre para bloquear.",
+          "aviso",
+        );
+        return;
+      case "pasado":
+        avisar("Ese día ya pasó", "Solo puedes bloquear desde hoy en adelante.");
+        return;
+      case "crear": {
+        const horas = { horaInicio: minutosA24(toque.inicio), horaFin: minutosA24(toque.fin) };
+        crear(
+          modo === "fecha"
+            ? { barberoId: profesional.id, fecha: dia.fecha, ...horas }
+            : { barberoId: profesional.id, diaSemana: dia.diaSemana, ...horas },
+        );
+        return;
+      }
     }
-    if (modo === "fecha" && dia.fecha < hoy) {
-      avisar("Ese día ya pasó", "Solo puedes bloquear desde hoy en adelante.");
-      return;
-    }
-    const horas = { horaInicio: minutosA24(libre.inicio), horaFin: minutosA24(libre.fin) };
-    crear(
-      modo === "fecha"
-        ? { barberoId: profesional.id, fecha: dia.fecha, ...horas }
-        : { barberoId: profesional.id, diaSemana: dia.diaSemana, ...horas },
-    );
   };
 
   const tocarDia = async (dia: DiaTabla) => {
