@@ -1,7 +1,14 @@
 // Pruebas del aviso de cargo al sumar un profesional (npm test)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { maximoProfesionales, SIN_MONTO, textoCargoNuevo, textoDescuentoAnual } from "./cobro.ts";
+import {
+  insumosCobro,
+  maximoProfesionales,
+  SIN_MONTO,
+  sinCotizacion,
+  textoCargoNuevo,
+  textoDescuentoAnual,
+} from "./cobro.ts";
 
 test("descuento anual para mostrar: sin decimales de más, y nada si es 0 o falta", () => {
   assert.equal(textoDescuentoAnual(0.1), "10 %");
@@ -53,4 +60,39 @@ test("máximo de profesionales: /planes; si falla, la suscripción; si no, null"
   assert.equal(maximoProfesionales({ maximoProfesionales: 12 }, { profesionalesCobrados: 3, cupoDisponible: 1 }), 12);
   assert.equal(maximoProfesionales(null, { profesionalesCobrados: 3, cupoDisponible: 7 }), 10);
   assert.equal(maximoProfesionales(null, null), null);
+});
+
+test("la cotización del próximo profesional se vuelve a pedir si cambian los días, el periodo o lo pagado", () => {
+  const s = {
+    planEquipo: { id: "equipo" },
+    profesionalesCobrados: 2,
+    diasRestantes: 10,
+    plan: "mensual",
+    profesionalesPagados: 2,
+  };
+  const clave = insumosCobro(s);
+  assert.equal(insumosCobro({ ...s }), clave, "con los mismos datos no se vuelve a pedir");
+  assert.notEqual(insumosCobro({ ...s, diasRestantes: 9 }), clave);
+  assert.notEqual(insumosCobro({ ...s, plan: "anual" }), clave);
+  assert.notEqual(insumosCobro({ ...s, profesionalesPagados: 3 }), clave);
+  assert.notEqual(insumosCobro({ ...s, profesionalesCobrados: 3 }), clave);
+  assert.notEqual(insumosCobro(null), clave);
+});
+
+test("si no se pudo volver a pedir, el aviso no usa la cotización anterior", () => {
+  const datos = {
+    funciones: [{ id: "roles", incluida: true }],
+    proximoProfesional: {
+      cargoHoy: 5000,
+      nuevoValorPeriodo: 50000,
+      periodo: "mensual",
+      diasRestantes: 10,
+      diasPeriodo: 30,
+      cargoMinimo: 1000,
+    },
+  };
+  const tras = sinCotizacion(datos);
+  assert.deepEqual(tras.funciones, datos.funciones, "las funciones del plan se conservan");
+  assert.equal(textoCargoNuevo(tras.proximoProfesional), SIN_MONTO);
+  assert.equal(sinCotizacion(null), null);
 });

@@ -1,5 +1,5 @@
 import type { Suscripcion } from "../cuenta/api";
-import type { NivelPlan, PrecioPlan, ProximoProfesional, RespuestaPlanes } from "./api";
+import type { NivelPlan, PrecioPlan, ProximoProfesional, RespuestaFunciones, RespuestaPlanes } from "./api";
 
 // Cuentas del cobro por profesional para mostrar en pantalla. Los precios y el cargo al sumar un
 // profesional los calcula el backend (/planes y /funciones): aquí no se escribe ninguna cifra.
@@ -35,6 +35,16 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
 
 // Sin datos del backend (ya está en el máximo o falló la consulta) no se inventa ninguna cifra
 export const SIN_MONTO = "Esto suma un profesional a tu cobro. Verás el valor exacto en tu próxima orden de pago.";
+
+// Datos de la suscripción de los que sale la cotización del próximo profesional (/funciones): nivel,
+// profesionales cobrados y pagados, periodo y días que faltan. Si cambia alguno, hay que volver a pedirla.
+export const insumosCobro = (s: Suscripcion | null) =>
+  s ? [s.planEquipo.id, s.profesionalesCobrados, s.profesionalesPagados, s.plan, s.diasRestantes].join("|") : "";
+
+// Si /funciones falla, la cotización anterior ya no vale (el aviso muestra SIN_MONTO); las funciones del
+// plan se conservan para no cerrar candados por un error de red
+export const sinCotizacion = (d: RespuestaFunciones | null): RespuestaFunciones | null =>
+  d && { ...d, proximoProfesional: null };
 
 // Texto del aviso antes de confirmar que se suma a alguien (de /funciones → proximoProfesional)
 export const textoCargoNuevo = (p: ProximoProfesional | null | undefined) => {
