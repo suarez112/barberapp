@@ -1,5 +1,6 @@
 import ContenedorWeb from "@/components/layout/ContenedorWeb";
 import AppProviders from "@/providers/AppProviders";
+import { useMetaPagina } from "@/features/seo/useMetaPagina";
 import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
@@ -13,29 +14,6 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-
-const TITULOS_RUTAS: Record<string, string> = {
-  "/login": "Iniciar sesión – Agendality",
-  "/registro": "Registra tu negocio – Agendality",
-  "/recuperar-clave": "Recuperar contraseña – Agendality",
-  "/cliente": "Reservar cita – Agendality",
-  "/mis-negocios": "Mis negocios – Agendality",
-  "/mis-citas": "Mis citas – Agendality",
-  "/cuenta-cliente": "Mi cuenta – Agendality",
-  "/pagar": "Suscripción y pagos – Agendality",
-  "/acerca-de": "Acerca de – Agendality",
-  "/ayuda": "Ayuda – Agendality",
-  "/pqrs": "PQRS – Agendality",
-  "/legales": "Centro legal – Agendality",
-  "/legales/terminos": "Términos y condiciones – Agendality",
-  "/terminos": "Términos y condiciones – Agendality",
-  "/legales/politica-de-datos": "Política de datos – Agendality",
-  "/politica-de-datos": "Política de datos – Agendality",
-  "/legales/aviso-privacidad": "Aviso de privacidad – Agendality",
-  "/aviso-privacidad": "Aviso de privacidad – Agendality",
-  "/admin": "Panel de administración – Agendality",
-  "/superadmin": "Superadmin – Agendality",
-};
 
 export default function RootLayout() {
   const ruta = usePathname();
@@ -52,19 +30,8 @@ export default function RootLayout() {
     }
   }, []);
 
-  useEffect(() => {
-    if (Platform.OS !== "web" || typeof document === "undefined") return;
-    // La Landing (/) ya gestiona su propio <Head><title>
-    if (ruta === "/") return;
-
-    const titulo =
-      TITULOS_RUTAS[ruta] ??
-      (ruta.startsWith("/pagar/")
-        ? "Suscripción y pagos – Agendality"
-        : "Reservar cita – Agendality");
-
-    document.title = titulo;
-  }, [ruta]);
+  // Título, descripción, dirección oficial y vista previa de cada ruta (solo web)
+  useMetaPagina(ruta);
 
   useEffect(() => {
     if (fuentesCargadas || errorFuentes) {

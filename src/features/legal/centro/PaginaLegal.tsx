@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link } from "expo-router";
-import Head from "expo-router/head";
 import { ReactNode, Ref, useSyncExternalStore } from "react";
 import {
   Platform,
@@ -15,7 +14,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "@/components/layout/AppHeader";
 import Tocable from "@/components/ui/Tocable";
-import { APP_NOMBRE } from "@/config/app";
 import { useVolver } from "@/features/ayuda/volverAyuda";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { ENTRADAS_LEGALES, EntradaLegal } from "./secciones";
@@ -35,8 +33,6 @@ export function useMenuLateral() {
 }
 
 type Props = {
-  // Título de la pestaña del navegador
-  tituloPestana: string;
   // Entrada del menú que se está viendo (null en el índice)
   activa: EntradaLegal["clave"] | null;
   scrollRef?: Ref<ScrollViewInstance>;
@@ -45,16 +41,13 @@ type Props = {
 
 // Estructura de las páginas públicas del Centro Legal: cabecera, menú lateral
 // (computador) y el contenido con scroll en un ancho de lectura
-export default function PaginaLegal({ tituloPestana, activa, scrollRef, children }: Props) {
+export default function PaginaLegal({ activa, scrollRef, children }: Props) {
   const { colors, esOscuro } = useAppTheme();
   const volver = useVolver();
   const menuLateral = useMenuLateral();
 
   return (
     <SafeAreaView style={[styles.pantalla, { backgroundColor: colors.bg }]}>
-      <Head>
-        <title>{`${tituloPestana} · ${APP_NOMBRE}`}</title>
-      </Head>
       <StatusBar barStyle={esOscuro ? "light-content" : "dark-content"} />
       <AppHeader onVolver={volver} />
       <View style={[styles.cuerpo, menuLateral && styles.cuerpoAncho]}>

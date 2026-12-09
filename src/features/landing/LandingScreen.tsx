@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import Head from "expo-router/head";
 import { Href } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, type ScrollViewInstance, Text, View, type ViewStyle } from "react-native";
@@ -34,10 +33,6 @@ import SeccionPlanes from "./SeccionPlanes";
 const SIN_CONTORNO = { outlineStyle: "none" } as unknown as ViewStyle;
 
 const logo = require("../../../assets/logo-app.webp");
-
-const TITULO = "Agendality – Software de citas y gestión para negocios";
-const DESCRIPCION =
-  "Agendality es el software de citas y gestión para negocios: reservas en línea 24/7, agenda por empleado, balance diario, semanal y mensual y reportes para hacer crecer tu establecimiento.";
 
 type IdSeccion = "funciones" | "negocios" | "planes" | "preguntas";
 
@@ -207,11 +202,6 @@ export default function LandingScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.fondo, overflow: "hidden" }}>
-      <Head>
-        <title>{TITULO}</title>
-        <meta name="description" content={DESCRIPCION} />
-      </Head>
-
       <EnlaceSaltar alPulsar={saltarAlContenido} />
 
       {/* CABECERA */}
