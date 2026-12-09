@@ -18,6 +18,7 @@ import { useRegistroError } from "@/hooks/useFocoError";
 import type { EstadoTelefono } from "@/hooks/useTelefono";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
+import { PAISES_NEGOCIO, usaListaOficial } from "@/utils/paisNegocio";
 import { horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
 import { useCategorias } from "../../categorias/useCategorias";
 import { EstadoCodigo, useCodigoDisponible } from "./useCodigoDisponible";
@@ -83,7 +84,11 @@ type Props = {
   refCodigo?: RefCampo;
   // Solo el registro: al salir del nombre, si el código está vacío, se sugiere uno a partir del nombre
   sugerirCodigo?: boolean;
+  // Solo el registro: se elige el país del negocio (en "Mi negocio" el país ya no cambia)
+  elegirPais?: boolean;
 };
+
+const OPCIONES_PAIS = PAISES_NEGOCIO.map((p) => ({ valor: p.codigo, etiqueta: p.nombre }));
 
 export type SeccionesEmpresa = "negocio" | "operacion" | "todas";
 
@@ -99,6 +104,7 @@ export default function CamposEmpresa({
   alEnviarCodigo,
   refCodigo,
   sugerirCodigo = false,
+  elegirPais = false,
 }: Props) {
   const { colors } = useAppTheme();
   const { departamentos, error: errorUbicaciones, reintentar } = useUbicaciones();
@@ -302,7 +308,48 @@ export default function CamposEmpresa({
 
       <View style={secciones === "negocio" ? styles.oculta : null}>
       <TituloSeccion>UBICACIÓN</TituloSeccion>
-      {errorUbicaciones ? (
+      {elegirPais ? (
+        <Desplegable
+          etiqueta="País"
+          obligatorio
+          ayuda="Elige el país donde está el negocio"
+          placeholder="Elige el país"
+          opciones={OPCIONES_PAIS}
+          valor={valores.pais}
+          onCambiar={(pais) =>
+            // Otro país: la ubicación elegida o escrita ya no aplica
+            pais !== valores.pais && onCambiar({ pais, departamento: null, ciudad: null })
+          }
+        />
+      ) : null}
+      {!usaListaOficial(valores.pais) ? (
+        // Sin lista oficial (ej. Venezuela): el estado y la ciudad se escriben
+        <>
+          <CampoTexto
+            etiqueta="Estado"
+            obligatorio
+            error={errores.departamento}
+            ayuda="Estado donde está el negocio"
+            placeholder="ej: Miranda"
+            maxLength={60}
+            autoCapitalize="words"
+            value={valores.departamento ?? ""}
+            onChangeText={(t) => onCambiar({ departamento: t })}
+          />
+          <CampoTexto
+            etiqueta="Ciudad o municipio"
+            obligatorio
+            error={errores.ciudad}
+            ayuda="Ciudad o municipio donde está el negocio"
+            placeholder="ej: Caracas"
+            maxLength={100}
+            autoCapitalize="words"
+            textContentType="addressCity"
+            value={valores.ciudad ?? ""}
+            onChangeText={(t) => onCambiar({ ciudad: t })}
+          />
+        </>
+      ) : errorUbicaciones ? (
         <View>
           <Text style={[styles.ayuda, { color: colors.error }]}>{errorUbicaciones}</Text>
           <Boton

@@ -38,8 +38,10 @@ export type DatosEmpresa = {
   // Código que usan los clientes: letras y números, máximo 10 (se guarda en mayúsculas)
   codigoAcceso: string;
   direccion: string;
-  departamento: string; // nombre oficial DIVIPOLA, ej. "SANTANDER"
-  ciudad: string; // municipio de ese departamento, ej. "BUCARAMANGA"
+  // Colombia: nombre oficial DIVIPOLA, ej. "SANTANDER"; otro país: el estado escrito, ej. "Miranda"
+  departamento: string;
+  // Colombia: municipio de ese departamento, ej. "BUCARAMANGA"; otro país: la ciudad escrita
+  ciudad: string;
   horario: DiaHorarioEnvio[]; // los 7 días, 0 = domingo … 6 = sábado
   nombreAdministradora: string;
   numeroEmpleados: number; // 1 a 10
@@ -82,6 +84,8 @@ export type PerfilEmpresa = Omit<DatosEmpresa, "departamento" | "horario"> & {
   whatsappUrl?: string | null;
   anticipacionCancelacionHoras: number;
   zonaHoraria: string;
+  // País del negocio (ISO de 2 letras, ej. "CO", "VE")
+  pais?: string;
   logoUrl: string | null;
   fotoUrl: string | null;
   colorPrimario: string | null;
@@ -152,8 +156,10 @@ export type RespuestaLoginCuenta = {
   usuario: UsuarioCuenta;
 };
 
+// "pais" (ej. "VE"): sin él el backend usa Colombia. La zona horaria la asigna el backend
+// según el país (VE → America/Caracas)
 export const registrarEmpresa = (
-  datos: DatosEmpresa & DatosWhatsapp & AccesoAdministradora & Aceptacion,
+  datos: DatosEmpresa & DatosWhatsapp & AccesoAdministradora & Aceptacion & { pais: string },
 ) =>
   request<RespuestaRegistroEmpresa>("/api/v1/cuentas/registro/empresa", {
     method: "POST",
@@ -228,5 +234,5 @@ export type Departamento = {
   municipios: { codigo: string; nombre: string }[];
 };
 
-// Departamentos de Colombia con sus municipios (lista oficial DIVIPOLA)
+// Departamentos de Colombia con sus municipios (lista oficial DIVIPOLA). Solo existe para Colombia
 export const listarUbicaciones = () => request<Departamento[]>("/api/v1/ubicaciones");

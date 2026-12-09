@@ -263,6 +263,7 @@ export default function RegistroEmpresaScreen() {
       }
       const respuesta = await registrarEmpresa({
         ...resultado.datos,
+        pais: valores.pais,
         // Sin número no se envía nada
         ...(contacto !== "vacio"
           ? { whatsappContacto: contacto.telefono, indicativoWhatsapp: contacto.indicativo }
@@ -385,6 +386,7 @@ export default function RegistroEmpresaScreen() {
                 refNombre={refNombre}
                 refCodigo={refCodigo}
                 sugerirCodigo
+                elegirPais
                 alEnviarCodigo={continuar}
                 onCambiar={(cambios) => {
                   setValores((v) => ({ ...v, ...cambios }));
