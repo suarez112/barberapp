@@ -45,6 +45,14 @@
   <body>
     <!-- Contenido para quien no ejecuta JavaScript (algunos buscadores y lectores). La app real se monta en #root. -->
     <noscript>
+      <!-- Solo sin JavaScript: devuelve el desplazamiento que quita expo-reset para que el texto no quede cortado -->
+      <style>
+        html,
+        body {
+          overflow: auto;
+          height: auto;
+        }
+      </style>
       <div style="max-width: 640px; margin: 0 auto; padding: 24px 16px; font-family: system-ui, sans-serif; line-height: 1.5">
         <h1>Agendality</h1>
         <p>Software de citas y gestión para negocios: reservas en línea 24/7, agenda por empleado, balance diario, semanal y mensual y reportes para hacer crecer tu establecimiento.</p>
