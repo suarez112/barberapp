@@ -32,3 +32,10 @@ Un negocio es de Colombia (por defecto) o de Venezuela. Pagos, planes, precios y
 ## Mapa
 
 - `centroMapa(pais)` (en `PAISES_NEGOCIO`): donde arranca el mapa de "Ubicación" (`MapaUbicacion.native.tsx`, prop `centroInicial`) cuando el negocio aún no tiene pin. Colombia: 4.6, -74.1, zoom 5 (como antes); Venezuela: Caracas, 10.48, -66.90, zoom 6. Con pin guardado se acerca al pin, igual que siempre. En la web no hay mapa (solo coordenadas).
+
+## "Hoy" en la zona del negocio
+
+- `utils/zonaHoraria.ts` (sin imports, prueba en `zonaHoraria.test.mjs`): `hoyEn(zona)` y `fechaEn(ms, zona)` dan "YYYY-MM-DD" en la zona IANA del negocio con `Intl`; si el motor no entiende la zona usan el desfase fijo (Bogotá -5, Caracas -4). Sin zona o con una inválida: `ZONA_PLATAFORMA` (America/Bogota).
+- Reemplazan a `fechaColombiaISO` / `hoyColombiaISO` (restaban 5 horas fijas). Zona usada: `empresa.zonaHoraria` de `useNegocio()` (reserva pública, nueva cita, bloqueos, cartera, clientes), `cita.zonaHoraria` (reprogramar en "Mis citas") y `perfil.zonaHoraria` (`useRefrescoDiario` del panel del administrador).
+- Se quedan en Bogotá: el Centro legal (`fechaEn(ms, ZONA_PLATAFORMA)`) y el superadmin (su propio `hoyEnZona`).
+- Con la fórmula vieja un negocio de Caracas veía "ayer" entre las 00:00 y las 00:59 (hora de Caracas). Entre las 8 p. m. y medianoche la fórmula vieja acertaba; ahí fallaría usar la fecha UTC. La prueba cubre las dos ventanas y Bogotá.

@@ -15,7 +15,9 @@ import {
   minutosAHora,
 } from "@/utils/disponibilidad";
 import { filasDeBloqueos, tramoAlTocar } from "@/utils/horasReserva";
-import { fechaISO, hoyColombiaISO, MESES_CORTOS } from "@/utils/fechas";
+import { fechaISO, MESES_CORTOS } from "@/utils/fechas";
+import { hoyEn } from "@/utils/zonaHoraria";
+import { useNegocio } from "@/features/negocio/NegocioProvider";
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useState } from "react";
 import {
@@ -243,10 +245,11 @@ export default function BloqueoSemanal({
 
   // Se actualiza al deslizar, al volver a la app, cada 30 s y al llegar una notificación
   useRefrescoPanel(() => traer());
+  const zonaNegocio = useNegocio().empresa?.zonaHoraria;
 
   const inicioNegocio = horario24AMinutos(apertura);
   const finNegocio = horario24AMinutos(cierre);
-  const hoy = hoyColombiaISO();
+  const hoy = hoyEn(zonaNegocio);
 
 
   const etiquetaSemana =

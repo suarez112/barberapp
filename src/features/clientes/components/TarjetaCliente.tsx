@@ -3,7 +3,9 @@ import TelefonoConBandera from "@/components/ui/TelefonoConBandera";
 import Tocable from "@/components/ui/Tocable";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
-import { fechaCorta, hoyColombiaISO } from "@/utils/fechas";
+import { fechaCorta } from "@/utils/fechas";
+import { hoyEn } from "@/utils/zonaHoraria";
+import { useNegocio } from "@/features/negocio/NegocioProvider";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -24,9 +26,10 @@ export default function TarjetaCliente({
   const { colors } = useAppTheme();
   const [abierto, setAbierto] = useState(false);
   const activo = c.estado === "activo";
+  const zona = useNegocio().empresa?.zonaHoraria;
   // fechaUltimaCita es la fecha más lejana reservada: puede ser una cita próxima
   const esProxima =
-    c.fechaUltimaCita !== null && c.fechaUltimaCita > hoyColombiaISO();
+    c.fechaUltimaCita !== null && c.fechaUltimaCita > hoyEn(zona);
   const secundario = { color: colors.textSecondary };
   // Bloquear en rojo, Desbloquear en verde (borde, ícono y texto), en los dos temas
   const colorBloqueo = c.enListaNegra ? colors.exitoTexto : colors.peligroTexto;

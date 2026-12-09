@@ -48,5 +48,5 @@ Llegan en E.164 (`+573000000000`) desde la migración 011 del backend. Se muestr
 
 ## Calendario
 
-- Los días salen de `utils/fechas.ts` (`diasDelMes`, `crearDia`, `diaDeHoy`) con la fecha real; `components/ui/SelectorDias.tsx` maneja la navegación por mes (`desde`/`hasta` ocultan días fuera del rango y desactivan las flechas) y, al abrir o cambiar de mes, se desplaza para dejar visible hoy (o el día elegido). La reserva permite desde hoy hasta 14 días después en hora de Colombia (`hoyColombiaISO`, `DIAS_MAXIMOS_RESERVA`), como el backend.
+- Los días salen de `utils/fechas.ts` (`diasDelMes`, `crearDia`, `diaDeHoy`) con la fecha real; `components/ui/SelectorDias.tsx` maneja la navegación por mes (`desde`/`hasta` ocultan días fuera del rango y desactivan las flechas) y, al abrir o cambiar de mes, se desplaza para dejar visible hoy (o el día elegido). La reserva permite desde hoy hasta 14 días después en la zona horaria del negocio (`hoyEn(zona)` de `utils/zonaHoraria.ts`, `DIAS_MAXIMOS_RESERVA`), como el backend.
 - Cada día tiene su horario (`Empresa.horario`, 0 = domingo … 6 = sábado); `utils/disponibilidad.ts` `horarioDelDia()` no ofrece horas en días cerrados.

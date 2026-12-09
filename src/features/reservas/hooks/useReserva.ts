@@ -14,9 +14,9 @@ import { duracionEnMinutos } from "@/utils/disponibilidad";
 import {
   crearDia,
   DIAS_MAXIMOS_RESERVA,
-  hoyColombiaISO,
   sumarDias,
 } from "@/utils/fechas";
+import { hoyEn } from "@/utils/zonaHoraria";
 import { paisDeNegocio } from "@/utils/paisNegocio";
 import { indicativoDe, paisTelefono } from "@/utils/telefonos";
 import { DatosConfirmacion } from "../components/ConfirmacionCita";
@@ -62,7 +62,7 @@ export function useReserva() {
 
   const [barbero, setBarbero] = useState<Barbero | null>(null);
   const [servicio, setServicio] = useState<Servicio | null>(null);
-  const [dia, setDia] = useState<Dia>(() => crearDia(hoyColombiaISO()));
+  const [dia, setDia] = useState<Dia>(() => crearDia(hoyEn(empresa?.zonaHoraria)));
   const [hora, setHora] = useState("");
   const [nombre, setNombre] = useState("");
   const tel = useTelefono(paisNegocio);
@@ -75,8 +75,8 @@ export function useReserva() {
     null,
   );
 
-  // Solo de hoy a 14 días después (hora de Colombia, como el backend)
-  const primerDia = hoyColombiaISO();
+  // Solo de hoy a 14 días después (en la zona del negocio, como el backend)
+  const primerDia = hoyEn(empresa?.zonaHoraria);
   const ultimoDia = sumarDias(primerDia, DIAS_MAXIMOS_RESERVA);
 
   // Horas libres: las calcula el backend para este profesional, servicio y día.

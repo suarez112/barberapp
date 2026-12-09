@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Href } from "expo-router";
 import { ComponentProps } from "react";
-import { fechaColombiaISO, fechaLarga } from "@/utils/fechas";
+import { fechaLarga } from "@/utils/fechas";
+import { fechaEn, ZONA_PLATAFORMA } from "@/utils/zonaHoraria";
 import { DocumentoLegal, TipoDocumento } from "../api";
 
 // Entradas del Centro Legal (/legales). Los nombres son solo para el menú: el título,
@@ -54,7 +55,7 @@ function fechaColombia(valor: string) {
     return mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31 ? fechaLarga(valor) : null;
   }
   const ms = Date.parse(valor);
-  return Number.isNaN(ms) ? null : fechaLarga(fechaColombiaISO(ms));
+  return Number.isNaN(ms) ? null : fechaLarga(fechaEn(ms, ZONA_PLATAFORMA));
 }
 
 // "Vigente desde el 5 de noviembre de 2026"; null si el backend no envía vigenteDesde

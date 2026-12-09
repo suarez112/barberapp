@@ -15,9 +15,9 @@ import {
   crearDia,
   DIAS_MAXIMOS_RESERVA,
   fechaLarga,
-  hoyColombiaISO,
   sumarDias,
 } from "@/utils/fechas";
+import { hoyEn } from "@/utils/zonaHoraria";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -53,13 +53,14 @@ export default function ReprogramarCitaModal({
   const avisarError = useAvisarError();
   const [servicioId, setServicioId] = useState<string | null>(null);
   const [errorServicio, setErrorServicio] = useState<string | null>(null);
-  const [dia, setDia] = useState<Dia>(() => crearDia(hoyColombiaISO()));
+  const [dia, setDia] = useState<Dia>(() => crearDia(hoyEn(cita.zonaHoraria)));
   const [hora, setHora] = useState("");
   const [resultado, setResultado] = useState<Horas | null>(null);
   const [intento, setIntento] = useState(0);
   const [enviando, setEnviando] = useState(false);
 
-  const primerDia = hoyColombiaISO();
+  // Hoy en la zona del negocio de la cita
+  const primerDia = hoyEn(cita.zonaHoraria);
   const ultimoDia = sumarDias(primerDia, DIAS_MAXIMOS_RESERVA);
 
   useEffect(() => {

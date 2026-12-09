@@ -29,7 +29,8 @@ import { describirError, registrarCausa } from "@/services/api/errores";
 import { ApiError, esCancelada } from "@/services/api/http";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { Barbero, Dia } from "@/types";
-import { crearDia, DIAS_MAXIMOS_RESERVA, fechaConDia, hoyColombiaISO, sumarDias } from "@/utils/fechas";
+import { crearDia, DIAS_MAXIMOS_RESERVA, fechaConDia, sumarDias } from "@/utils/fechas";
+import { hoyEn } from "@/utils/zonaHoraria";
 import { formatearPesos, normalizar } from "@/utils/formato";
 import { paisDeNegocio } from "@/utils/paisNegocio";
 import { soloDigitos } from "@/utils/telefonos";
@@ -91,8 +92,8 @@ export default function NuevaCitaHoja({
   // Indicativo por defecto: el del país del negocio
   const telefono = useTelefono(paisDeNegocio(empresa));
 
-  // Solo de hoy a 14 días después (hora de Colombia, como el backend)
-  const primerDia = hoyColombiaISO();
+  // Solo de hoy a 14 días después (en la zona del negocio, como el backend)
+  const primerDia = hoyEn(empresa?.zonaHoraria);
   const ultimoDia = sumarDias(primerDia, DIAS_MAXIMOS_RESERVA);
   const diaValido = (d: Dia) => d.fechaFull >= primerDia && d.fechaFull <= ultimoDia;
 

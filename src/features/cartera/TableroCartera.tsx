@@ -5,7 +5,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import SelectorDias from "@/components/ui/SelectorDias";
 import { COLORES } from "@/theme/paleta";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { crearDia, hoyColombiaISO, sumarDias, textoRango } from "@/utils/fechas";
+import { crearDia, sumarDias, textoRango } from "@/utils/fechas";
+import { hoyEn } from "@/utils/zonaHoraria";
+import { useNegocio } from "@/features/negocio/NegocioProvider";
 import { formatearPesos } from "@/utils/formato";
 import { Comparar, PeriodoResumen, ProfesionalResumen } from "./api";
 import EstadisticasCartera from "./EstadisticasCartera";
@@ -49,12 +51,14 @@ const UNIDAD: Record<Exclude<PeriodoResumen, "rango">, { anterior: string; sigui
 // Tablero de la cartera del administrador: totales del período, citas por
 // profesional (de mayor a menor) y el detalle del profesional que se toque.
 export default function TableroCartera({ token }: { token: string }) {
+  // Las fechas se cuentan en la zona del negocio
+  const zona = useNegocio().empresa?.zonaHoraria;
   const { colors } = useAppTheme();
   const { setCitas } = useAgenda();
   const [periodo, setPeriodo] = useState<PeriodoResumen>("hoy");
   // Rango: por defecto, del primer día del mes hasta hoy
-  const [desde, setDesde] = useState(() => `${hoyColombiaISO().slice(0, 8)}01`);
-  const [hasta, setHasta] = useState(hoyColombiaISO);
+  const [desde, setDesde] = useState(() => `${hoyEn(zona).slice(0, 8)}01`);
+  const [hasta, setHasta] = useState(() => hoyEn(zona));
   const [elegidoId, setElegidoId] = useState<string | null>(null);
   // Hoy, Semana y Mes: cuántos días, semanas o meses hacia atrás (0 = el actual)
   const [atras, setAtras] = useState(0);
@@ -63,7 +67,7 @@ export default function TableroCartera({ token }: { token: string }) {
   const { cargada, incluida } = useFunciones();
   const puedeComparar = incluida("comparar_periodos");
   const registro = useFechaRegistro(token);
-  const hoy = hoyColombiaISO();
+  const hoy = hoyEn(zona);
 
   // Rango libre: entre el registro del negocio y hoy (el backend no acepta más)
   const minimo = registro ?? undefined;

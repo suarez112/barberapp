@@ -17,9 +17,10 @@ Objective: a business from Venezuela can register and use bookings, agenda and t
 - T2 S2 inline — location labels by country — done (commit 2)
 - T3 S3 inline — phone default country, mask, WhatsApp, public booking — done (commit 3)
 - T4 S4 inline — map center by country — done (commit 4)
-- T5 S5 inline — today by business time zone + test — pending
+- T5 S5 inline — today by business time zone + test — done (commit 5)
 
 ## Log
 
 - L1 (2026-12-09) User request: Venezuela basic support in the app, points 1-5 above, one local commit per point, verify at 360x672 and 1536 light/dark, full suite and web build.
 - L2 Backend (feat/venezuela-basico 24d7560): registration accepts `pais` (default CO) and assigns `zonaHoraria` from `ZONA_POR_PAIS` (VE → America/Caracas) when not sent. `/empresas/validar` and `/empresas/actual` return `zonaHoraria` but not `pais`; `/admin/empresa` and `/empresas/perfil/:codigo` return both; superadmin returns only `zonaHoraria`. Where `pais` is missing the app infers it from the zone (America/Caracas → VE).
+- L3 Evidence for S5: the old fixed -5h formula is correct for Caracas between 20:00 and 23:59 (it fails 00:00-00:59 Caracas time); taking the UTC date would fail 20:00-23:59. Test covers both windows and Bogotá.
