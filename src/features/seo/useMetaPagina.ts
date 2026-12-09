@@ -42,10 +42,10 @@ const canonica = (url: string | null) =>
 
 // Solo web: título, descripción, dirección oficial, noindex y vista previa de la ruta actual.
 // Cambia las etiquetas que ya trae public/index.html en vez de duplicarlas.
-export function useMetaPagina(ruta: string) {
+export function useMetaPagina(ruta: string, codigo?: string | null) {
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
-    const datos = metaDeRuta(ruta);
+    const datos = metaDeRuta(ruta, codigo);
     // Ruta desconocida (página no encontrada): su pantalla pone el título; no se indexa
     if (!datos) {
       canonica(null);
@@ -61,5 +61,5 @@ export function useMetaPagina(ruta: string) {
     meta("name", "twitter:description", datos.descripcion);
     canonica(datos.canonica);
     meta("name", "robots", datos.canonica ? null : "noindex");
-  }, [ruta]);
+  }, [ruta, codigo]);
 }

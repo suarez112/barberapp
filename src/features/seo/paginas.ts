@@ -85,7 +85,8 @@ export function esRutaPrivada(ruta: string): boolean {
 
 // Datos de la ruta, o null si no es conocida (página de un negocio /CODIGO o no encontrada):
 // en ese caso el layout no toca el título que ponga la pantalla
-export function metaDeRuta(ruta: string): MetaPagina | null {
+// codigo: el ?codigo= de la dirección (solo cuenta en /cliente).
+export function metaDeRuta(ruta: string, codigo?: string | null): MetaPagina | null {
   const r = normalizar(ruta);
   const oficial = ALIAS[r] ?? r;
   const publica = PUBLICAS[oficial];
@@ -98,6 +99,10 @@ export function metaDeRuta(ruta: string): MetaPagina | null {
   }
   if (esRutaPrivada(r)) {
     return { titulo: PRIVADAS[r] ?? PRIVADAS["/pagar"], descripcion: DESCRIPCION_GENERAL, canonica: null };
+  }
+  // /cliente sin ?codigo= es solo el buscador de negocios: no se indexa
+  if (r === "/cliente" && !codigo?.trim()) {
+    return { titulo: OTRAS[r], descripcion: DESCRIPCION_GENERAL, canonica: null };
   }
   if (r in OTRAS) {
     return { titulo: OTRAS[r], descripcion: DESCRIPCION_GENERAL, canonica: `${SITIO}${r}` };

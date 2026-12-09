@@ -8,7 +8,7 @@ import {
   PlusJakartaSans_700Bold,
   useFonts,
 } from "@expo-google-fonts/plus-jakarta-sans";
-import { Stack, usePathname } from "expo-router";
+import { Stack, useGlobalSearchParams, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { Platform } from "react-native";
@@ -17,6 +17,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const ruta = usePathname();
+  const { codigo } = useGlobalSearchParams<{ codigo?: string }>();
   const [fuentesCargadas, errorFuentes] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
@@ -31,7 +32,7 @@ export default function RootLayout() {
   }, []);
 
   // Título, descripción, dirección oficial y vista previa de cada ruta (solo web)
-  useMetaPagina(ruta);
+  useMetaPagina(ruta, typeof codigo === "string" ? codigo : null);
 
   useEffect(() => {
     if (fuentesCargadas || errorFuentes) {
