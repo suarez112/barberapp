@@ -94,8 +94,9 @@ export default function RegistroEmpresaScreen() {
   const { back, canGoBack, replace } = useRouter();
   const { iniciarCuenta } = useCuenta();
   const { cerrarSesion } = useSesion();
-  const whatsapp = useTelefono();
   const [valores, setValores] = useState<ValoresEmpresa>(VALORES_VACIOS);
+  // La bandera del WhatsApp sigue al país elegido para el negocio (hasta que se toque)
+  const whatsapp = useTelefono(valores.pais);
   const [acceso, setAcceso] = useState<ValoresAcceso>(ACCESO_VACIO);
   const [aceptaDatos, setAceptaDatos] = useState(false);
   const [enviando, setEnviando] = useState(false);

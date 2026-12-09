@@ -22,7 +22,7 @@ type Props = {
 const simplificar = (texto: string) =>
   texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-// Teléfono con bandera y país (Colombia por defecto); se formatea mientras se escribe
+// Teléfono con bandera y país (el del negocio por defecto, ver useTelefono); se formatea mientras se escribe
 export default function CampoTelefono({
   telefono,
   etiqueta = "Celular",

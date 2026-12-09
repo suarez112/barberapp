@@ -17,7 +17,8 @@ import {
   hoyColombiaISO,
   sumarDias,
 } from "@/utils/fechas";
-import { indicativoDe, PAIS_POR_DEFECTO } from "@/utils/telefonos";
+import { paisDeNegocio } from "@/utils/paisNegocio";
+import { indicativoDe, paisTelefono } from "@/utils/telefonos";
 import { DatosConfirmacion } from "../components/ConfirmacionCita";
 
 const HORA_OCUPADA = "Esa hora acaba de ocuparse, elige otra";
@@ -27,6 +28,8 @@ export function useReserva() {
   const { empresa } = useNegocio();
   const { agregarCita } = useAgenda();
   const { usuario, token, actualizarUsuario } = useCuenta();
+  // El indicativo por defecto es el del país del negocio; la bandera permite elegir otro
+  const paisNegocio = paisDeNegocio(empresa);
 
   // Cliente con sesión: reserva con los datos de su cuenta (el backend ignora
   // los del formulario). Una cuenta sin esos datos los escribe como invitado.
@@ -36,7 +39,8 @@ export function useReserva() {
       ? {
           nombre: cliente.nombre,
           telefono: cliente.telefono,
-          indicativo: cliente.indicativo ?? indicativoDe(PAIS_POR_DEFECTO),
+          // El backend usa los datos de la cuenta; el teléfono ya viene en E.164
+          indicativo: cliente.indicativo ?? indicativoDe(paisTelefono(paisNegocio)),
         }
       : null;
   // Un cliente que ya aceptó no ve la casilla, salvo que haya una versión nueva
@@ -61,7 +65,7 @@ export function useReserva() {
   const [dia, setDia] = useState<Dia>(() => crearDia(hoyColombiaISO()));
   const [hora, setHora] = useState("");
   const [nombre, setNombre] = useState("");
-  const tel = useTelefono();
+  const tel = useTelefono(paisNegocio);
   // La casilla de autorización empieza sin marcar
   const [aceptaDatos, setAceptaDatos] = useState(false);
   // Qué corregir, debajo de cada campo
@@ -158,7 +162,7 @@ export function useReserva() {
     if (!servicio) faltantes.push("Seleccionar un Servicio");
     if (!hora) faltantes.push("Seleccionar la Hora de la cita");
 
-    // Invitado: el teléfono se envía en E.164, validado como en el backend
+    // Invitado: el teléfono se envía en E.164 con el indicativo del país elegido en la bandera
     let datos = datosCuenta;
     if (!datosCuenta) {
       const telefono = tel.validar();

@@ -19,3 +19,12 @@ Un negocio es de Colombia (por defecto) o de Venezuela. Pagos, planes, precios y
 
 - `etiquetasUbicacion(pais)`: Colombia "Departamento" / "Municipio"; otro país "Estado" / "Ciudad". Las usan "Mi negocio" (`DatosNegocio`: filas y aviso de ubicación incompleta) y la ayuda de "Dirección" en `CamposEmpresa`.
 - `textoUbicacion(partes, pais)`: une la ubicación con comas y, fuera de Colombia, agrega el país ("Caracas, Distrito Capital, Venezuela"). Lo usan la información del negocio en la reserva (`InfoNegocio`) y el superadmin (lista y detalle de negocios, país deducido de la zona). La gráfica del superadmin se llama "Top 5 departamentos o estados".
+
+## Teléfonos
+
+- `useTelefono(paisNegocio)`: la bandera arranca en el país del negocio (si llega después, el campo lo toma) y vuelve a él con `cargar(null)` y `limpiar()`. Sin negocio (cuenta de cliente) es Colombia, como el backend.
+- Lo usan con el país del negocio: la reserva pública (`useReserva`), la nueva cita de la agenda (`NuevaCitaHoja`), el WhatsApp de "Mi negocio" (`DatosNegocio`) y el del registro (sigue al país elegido).
+- La reserva pública ya tenía el selector de indicativo (la bandera de `CampoTelefono`, lista de `data/paises.ts`); ahora arranca en el país del negocio y se envía el `indicativo` del número validado.
+- Venezuela: máscara `0414 123 4567` (sin el 0: `414 123 4567`) y placeholder "ej: 0414 123 4567"; el backend acepta el 0 inicial. Al mostrar: "+58 414 123 4567".
+- `numeroParaWhatsApp` / `abrirWhatsApp` reciben el indicativo del negocio (agenda: `TarjetaCita`); el superadmin pasa "57" (plataforma).
+- `TELEFONO_INVALIDO` ya no menciona Colombia.

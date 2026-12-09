@@ -4,16 +4,22 @@ import {
   CountryCode,
   getCountryCallingCode,
   getExampleNumber,
+  isSupportedCountry,
   parsePhoneNumberFromString,
 } from "libphonenumber-js/max";
 
 // Teléfonos con libphonenumber-js (metadatos completos), con las mismas reglas del
 // backend (src/shared/telefonos.ts): se envían en E.164 ("+573001234567").
 
+// Solo cuando no hay negocio de contexto (cuenta de cliente, plataforma): Colombia
 export const PAIS_POR_DEFECTO: CountryCode = "CO";
 
+// País del teléfono a partir del país del negocio ("VE"); uno desconocido o vacío: Colombia
+export const paisTelefono = (pais?: string | null): CountryCode =>
+  pais && isSupportedCountry(pais) ? pais : PAIS_POR_DEFECTO;
+
 export const TELEFONO_INVALIDO =
-  "El número no es válido para el país elegido. Revisa los dígitos o cambia la bandera (ej: (300) 123-4567 para Colombia).";
+  "El número no es válido para el país elegido. Revisa los dígitos o cambia la bandera.";
 
 const MAXIMO_DIGITOS = 15;
 
@@ -49,9 +55,15 @@ export const normalizarTelefono = (
   return null;
 };
 
-// Colombia se agrupa 3-3-4 ("300 123 4567"); libphonenumber lo deja en "300 1234567"
-const formatoColombia = (digitos: string) =>
+// Colombia y Venezuela se agrupan 3-3-4 ("300 123 4567"); libphonenumber deja "300 1234567"
+const grupos334 = (digitos: string) =>
   [digitos.slice(0, 3), digitos.slice(3, 6), digitos.slice(6)].filter(Boolean).join(" ");
+
+// Venezuela mientras se escribe: con el 0 inicial "0414 123 4567"; sin él "414 123 4567"
+const mascaraVenezuela = (d: string) =>
+  d.startsWith("0")
+    ? [d.slice(0, 4), d.slice(4, 7), d.slice(7)].filter(Boolean).join(" ")
+    : grupos334(d);
 
 // Máscara de Colombia mientras se escribe: "3001234567" -> "(300) 123-4567".
 // El paréntesis se cierra al escribir el cuarto dígito, para que borrar se sienta natural.
@@ -63,18 +75,20 @@ const mascaraColombia = (d: string) => {
 };
 
 // Número nacional mientras se escribe: "3001234567" -> "(300) 123-4567" en Colombia;
-// en los demás países, el formato nacional de cada uno
+// "04141234567" -> "0414 123 4567" en Venezuela; en los demás países, su formato nacional
 export const formatearMientrasEscribe = (pais: CountryCode, digitos: string) => {
   const d = digitos.slice(0, MAXIMO_DIGITOS);
   if (!d) return "";
   if (pais === "CO" && d.length <= 10) return mascaraColombia(d);
+  if (pais === "VE" && d.length <= (d.startsWith("0") ? 11 : 10)) return mascaraVenezuela(d);
   return new AsYouType(pais).input(d);
 };
 
-// Número inventado de ejemplo para el placeholder: el de Colombia fijo y, para los
-// demás países, el ejemplo de móvil de libphonenumber en su formato nacional
+// Número inventado de ejemplo para el placeholder: los de Colombia y Venezuela fijos y, para
+// los demás países, el ejemplo de móvil de libphonenumber en su formato nacional
 export const ejemploTelefono = (pais: CountryCode) => {
   if (pais === "CO") return "ej: (300) 123-4567";
+  if (pais === "VE") return "ej: 0414 123 4567";
   const ejemplo = getExampleNumber(pais, ejemplosMoviles)?.formatNational();
   return ejemplo ? `ej: ${ejemplo}` : "ej: número de celular";
 };
@@ -109,6 +123,8 @@ export const telefonoMostrado = (
     return { pais: null, texto: indicativo && !tel.startsWith("+") ? `+${indicativo} ${tel}` : tel };
   }
   const nacional =
-    numero.country === "CO" ? formatoColombia(numero.nationalNumber) : numero.formatNational();
+    numero.country === "CO" || numero.country === "VE"
+      ? grupos334(numero.nationalNumber)
+      : numero.formatNational();
   return { pais: numero.country ?? null, texto: `+${numero.countryCallingCode} ${nacional}` };
 };

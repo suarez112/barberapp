@@ -102,7 +102,8 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
   const [edicion, setEdicion] = useState<ValoresEmpresa | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [errores, setErrores] = useState<Errores<CampoEmpresa>>({});
-  const whatsapp = useTelefono();
+  // Sin número guardado, la bandera arranca en el país del negocio
+  const whatsapp = useTelefono(paisDeNegocio(perfil));
   const [anticipacion, setAnticipacion] = useState(
     perfil.anticipacionCancelacionHoras,
   );

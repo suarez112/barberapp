@@ -8,7 +8,10 @@ import { COLORES, textoSobre } from "@/theme/paleta";
 import { Cita, EstadoCita } from "@/types";
 import { fechaHoraCita, formatearHora } from "@/utils/fechas";
 import { formatearPesos } from "@/utils/formato";
+import { paisDeNegocio } from "@/utils/paisNegocio";
+import { indicativoDe, paisTelefono } from "@/utils/telefonos";
 import { abrirWhatsApp, numeroParaWhatsApp } from "@/utils/whatsapp";
+import { useNegocio } from "../../negocio/NegocioProvider";
 import IconoEnLinea from "@/components/ui/IconoEnLinea";
 
 export const ESTADO_CITA: Record<EstadoCita, { texto: string; color: string }> = {
@@ -44,7 +47,10 @@ export default function TarjetaCita({
   onCancelar,
 }: Props) {
   const { colors } = useAppTheme();
-  const tieneWhatsApp = numeroParaWhatsApp(c.telefono, c.indicativo) !== null;
+  // Teléfonos antiguos sin indicativo: el del país del negocio
+  const { empresa } = useNegocio();
+  const indicativoNegocio = indicativoDe(paisTelefono(paisDeNegocio(empresa)));
+  const tieneWhatsApp = numeroParaWhatsApp(c.telefono, c.indicativo, indicativoNegocio) !== null;
   const retraso = minutosDeRetraso(c);
   const estado = ESTADO_CITA[c.estado];
   // "03:30 PM" -> "03:30" grande y "PM" pequeño debajo
@@ -125,7 +131,7 @@ export default function TarjetaCita({
               {/* Sin teléfono (el negocio no deja que este empleado lo vea) no hay WhatsApp */}
               {tieneWhatsApp ? (
                 <Tocable
-                  onPress={() => abrirWhatsApp(c.telefono, c.indicativo)}
+                  onPress={() => abrirWhatsApp(c.telefono, c.indicativo, indicativoNegocio)}
                   accessibilityRole="button"
                   accessibilityLabel={`Escribir por WhatsApp a ${c.cliente}`}
                   accessibilityHint="Abre WhatsApp con el número del cliente"
