@@ -18,7 +18,7 @@ import { useRegistroError } from "@/hooks/useFocoError";
 import type { EstadoTelefono } from "@/hooks/useTelefono";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
-import { PAISES_NEGOCIO, usaListaOficial } from "@/utils/paisNegocio";
+import { etiquetasUbicacion, PAISES_NEGOCIO, usaListaOficial } from "@/utils/paisNegocio";
 import { horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
 import { useCategorias } from "../../categorias/useCategorias";
 import { EstadoCodigo, useCodigoDisponible } from "./useCodigoDisponible";
@@ -398,7 +398,7 @@ export default function CamposEmpresa({
       {campo("direccion", "Dirección", {
         maxLength: 200,
         placeholder: "ej: Calle 10 # 20-30",
-        ayuda: "Dirección del local, sin el municipio",
+        ayuda: `Dirección del local, ${etiquetasUbicacion(valores.pais).sinCiudad}`,
         autoComplete: "street-address",
         textContentType: "fullStreetAddress",
       })}

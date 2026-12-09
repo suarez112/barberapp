@@ -31,3 +31,19 @@ export const usaListaOficial = (pais: string) => pais === "CO";
 
 export const nombrePaisNegocio = (pais: string) =>
   PAISES_NEGOCIO.find((p) => p.codigo === pais)?.nombre ?? pais;
+
+// Cómo se llaman la región y la ciudad: Colombia "Departamento" y "Municipio"; otro país "Estado" y "Ciudad"
+export const etiquetasUbicacion = (pais: string) =>
+  usaListaOficial(pais)
+    ? {
+        region: "Departamento",
+        ciudad: "Municipio",
+        ambas: "el departamento y el municipio",
+        sinCiudad: "sin el municipio",
+      }
+    : { region: "Estado", ciudad: "Ciudad", ambas: "el estado y la ciudad", sinCiudad: "sin la ciudad" };
+
+// Partes de la ubicación separadas por comas; fuera de Colombia se agrega el país.
+// ["Caracas", "Distrito Capital"] + "VE" -> "Caracas, Distrito Capital, Venezuela"
+export const textoUbicacion = (partes: (string | null | undefined)[], pais: string) =>
+  [...partes, usaListaOficial(pais) ? null : nombrePaisNegocio(pais)].filter(Boolean).join(", ");

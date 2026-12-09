@@ -63,10 +63,10 @@ function Graficos({ e }: { e: EstadisticasPlataforma }) {
         <GraficoBarras datos={porEstado} descripcion="Negocios por estado" vacio="Aún no hay negocios." />
       </TarjetaGrafico>
 
-      <TarjetaGrafico titulo="Top 5 departamentos" subtitulo="Donde hay más negocios">
+      <TarjetaGrafico titulo="Top 5 departamentos o estados" subtitulo="Donde hay más negocios">
         <GraficoBarras
           datos={departamentos}
-          descripcion="Top 5 departamentos con más negocios"
+          descripcion="Top 5 departamentos o estados con más negocios"
           vacio="Aún ningún negocio ha registrado su ubicación."
         />
       </TarjetaGrafico>

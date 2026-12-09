@@ -6,6 +6,7 @@ import { useAppTheme } from "@/theme/ThemeProvider";
 import { mostrarAvisoFlotante } from "@/utils/avisoFlotante";
 import { avisar } from "@/utils/dialogos";
 import { resumenHorario, textoDiasAtencion } from "@/utils/formato";
+import { paisDeNegocio, textoUbicacion } from "@/utils/paisNegocio";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { ComponentProps, useEffect, useState } from "react";
@@ -68,9 +69,10 @@ export default function InfoNegocio({ codigo, onCambiarNegocio }: Props) {
   // Sin perfil se puede reservar igual; solo queda la opción de cambiar de negocio
   if (!perfil) return cambiarNegocio;
 
-  const ubicacion = [perfil.direccion, perfil.ciudad, perfil.departamento]
-    .filter(Boolean)
-    .join(", ");
+  const ubicacion = textoUbicacion(
+    [perfil.direccion, perfil.ciudad, perfil.departamento],
+    paisDeNegocio(perfil),
+  );
   const horario = perfil.horario?.length
     ? resumenHorario(perfil.horario) || null
     : perfil.horarioApertura && perfil.horarioCierre

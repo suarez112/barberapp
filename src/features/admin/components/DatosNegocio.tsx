@@ -10,6 +10,7 @@ import { useAppTheme } from "@/theme/ThemeProvider";
 import { confirmar } from "@/utils/dialogos";
 import { horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
 import { telefonoMostrado } from "@/utils/telefonos";
+import { etiquetasUbicacion, paisDeNegocio } from "@/utils/paisNegocio";
 import { ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CambiosEmpresa, DatosEmpresa, PerfilEmpresa } from "../../cuenta/api";
@@ -217,13 +218,14 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
     );
   }
 
+  const etiquetas = etiquetasUbicacion(paisDeNegocio(perfil));
   const filas: ([string, string] | null)[] = [
     ["Nombre", perfil.nombre],
     ["Categoría", perfil.categoria],
     ["Administra", perfil.nombreAdministradora],
     ["Empleados", String(perfil.numeroEmpleados)],
-    ["Departamento", perfil.departamento ?? "Sin elegir"],
-    ["Municipio", perfil.ciudad],
+    [etiquetas.region, perfil.departamento ?? "Sin elegir"],
+    [etiquetas.ciudad, perfil.ciudad],
     ["Dirección", perfil.direccion],
     // Sin la fila si el servidor no envió el dato: "Sin configurar" sería engañoso
     perfil.whatsappContacto === undefined
@@ -273,8 +275,7 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
         )}
         {!perfil.departamento ? (
           <Text style={[styles.nota, { color: colors.primaryText }]}>
-            Completa el departamento y el municipio de tu negocio en
-            &quot;Editar datos&quot;.
+            Completa {etiquetas.ambas} de tu negocio en &quot;Editar datos&quot;.
           </Text>
         ) : null}
         <Boton

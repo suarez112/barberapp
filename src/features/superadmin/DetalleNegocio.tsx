@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
 import Tocable from "@/components/ui/Tocable";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { paisDeNegocio, textoUbicacion } from "@/utils/paisNegocio";
 import { obtenerNegocio } from "./api";
 import AccionNegocioModal, { TipoAccion } from "./components/AccionNegocioModal";
 import EstadoCarga from "./components/EstadoCarga";
@@ -128,7 +129,7 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                 filas={[
                   ["Categoría", texto(n.categoria)],
                   ["Dirección", texto(n.direccion)],
-                  ["Ubicación", texto([n.municipio, n.departamento].filter(Boolean).join(", "))],
+                  ["Ubicación", texto(textoUbicacion([n.municipio, n.departamento], paisDeNegocio(n)))],
                   ["Registro", formatearFecha(n.fechaRegistro)],
                   [
                     "Administrador(a)",

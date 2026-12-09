@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import CampoTexto from "@/components/ui/CampoTexto";
 import Chips from "@/components/ui/Chips";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { paisDeNegocio, textoUbicacion } from "@/utils/paisNegocio";
 import { FiltroEstado, listarNegocios, NegocioResumen } from "./api";
 import Encabezado from "./components/Encabezado";
 import EstadoCarga from "./components/EstadoCarga";
@@ -133,7 +134,7 @@ function ListaNegocios({ onAbrir, estadoInicial }: { onAbrir: (id: string) => vo
       ancho: 2,
       render: (n) => (
         <Text numberOfLines={1} style={[styles.texto, { color: colors.textSecondary }]}>
-          {[n.municipio, n.departamento].filter(Boolean).join(", ") || "—"}
+          {textoUbicacion([n.municipio, n.departamento], paisDeNegocio(n)) || "—"}
         </Text>
       ),
     },
@@ -178,7 +179,7 @@ function ListaNegocios({ onAbrir, estadoInicial }: { onAbrir: (id: string) => vo
             ),
           },
           { dato: "Profesionales", valor: formatearNumero(n.cupoUsado) },
-          { dato: "Ubicación", valor: [n.municipio, n.departamento].filter(Boolean).join(", ") || "—" },
+          { dato: "Ubicación", valor: textoUbicacion([n.municipio, n.departamento], paisDeNegocio(n)) || "—" },
           { dato: "Registro", valor: formatearFecha(n.fechaRegistro) },
         ]}
         onPress={() => onAbrir(n.id)}

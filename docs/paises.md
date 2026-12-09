@@ -14,3 +14,8 @@ Un negocio es de Colombia (por defecto) o de Venezuela. Pagos, planes, precios y
 - Venezuela (y cualquier país sin lista): dos campos de texto obligatorios, "Estado" (máx. 60) y "Ciudad o municipio" (máx. 100). Se envían en `departamento` y `ciudad`; el backend los guarda tal cual.
 - `POST /cuentas/registro/empresa` lleva `pais` ("CO" o "VE"). La app no envía `zonaHoraria`: el backend la asigna según el país (VE → `America/Caracas`).
 - En "Mi negocio" el país no se cambia; un negocio de Venezuela edita su estado y ciudad como texto.
+
+## Etiquetas de ubicación
+
+- `etiquetasUbicacion(pais)`: Colombia "Departamento" / "Municipio"; otro país "Estado" / "Ciudad". Las usan "Mi negocio" (`DatosNegocio`: filas y aviso de ubicación incompleta) y la ayuda de "Dirección" en `CamposEmpresa`.
+- `textoUbicacion(partes, pais)`: une la ubicación con comas y, fuera de Colombia, agrega el país ("Caracas, Distrito Capital, Venezuela"). Lo usan la información del negocio en la reserva (`InfoNegocio`) y el superadmin (lista y detalle de negocios, país deducido de la zona). La gráfica del superadmin se llama "Top 5 departamentos o estados".
