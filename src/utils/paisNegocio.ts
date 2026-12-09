@@ -30,8 +30,9 @@ export const PAISES_NEGOCIO: PaisNegocio[] = [
   },
 ];
 
-// País del negocio: el que envía el backend y, si no lo envía (/empresas/validar,
-// /empresas/actual y superadmin solo traen la zona), el de su zona horaria. Sin datos: Colombia.
+// País del negocio: el campo `pais` que envía el backend; la zona horaria solo es respaldo
+// si no viene (respuestas antiguas). Un negocio "CO" con zona de Caracas sigue siendo Colombia.
+// Sin datos: Colombia.
 export const paisDeNegocio = (
   negocio?: { pais?: string | null; zonaHoraria?: string | null } | null,
 ): string => {

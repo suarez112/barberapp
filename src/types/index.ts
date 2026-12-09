@@ -37,7 +37,7 @@ export interface Empresa {
   recibiendoReservas?: boolean;
   // Zona horaria IANA del negocio, ej. "America/Caracas" (/empresas/validar y /empresas/actual)
   zonaHoraria?: string;
-  // País ISO de 2 letras; hoy esas rutas no lo envían (ver utils/paisNegocio.ts)
+  // País ISO de 2 letras (/empresas/validar y /empresas/actual); sin él, utils/paisNegocio.ts usa la zona
   pais?: string;
 }
 
