@@ -1,0 +1,14 @@
+# Agendality: lo público se puede indexar; paneles, cuentas y pagos no.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /panel
+Disallow: /superadmin
+Disallow: /login
+Disallow: /recuperar-clave
+Disallow: /pagar
+Disallow: /mis-citas
+Disallow: /mis-negocios
+Disallow: /cuenta-cliente
+
+Sitemap: https://agendality.com/sitemap.xml
