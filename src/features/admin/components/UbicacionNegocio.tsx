@@ -7,6 +7,7 @@ import { fondoBotonApagado, textoBotonApagado } from "@/components/ui/estiloBoto
 import { registrarCausa } from "@/services/api/errores";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { avisar } from "@/utils/dialogos";
+import { centroMapa, paisDeNegocio } from "@/utils/paisNegocio";
 import { Coordenadas, PerfilEmpresa } from "../../cuenta/api";
 import MapaUbicacion from "./MapaUbicacion";
 import { Punto } from "./mapaTipos";
@@ -184,7 +185,12 @@ export default function UbicacionNegocio({ perfil, onGuardar }: Props) {
         Tus clientes la usarán en &quot;Cómo llegar&quot;.
       </Text>
 
-      <MapaUbicacion punto={punto} centrar={centrar} onMover={moverAMano} />
+      <MapaUbicacion
+        punto={punto}
+        centroInicial={centroMapa(paisDeNegocio(perfil))}
+        centrar={centrar}
+        onMover={moverAMano}
+      />
 
       <View style={styles.estado}>
         <Text style={[styles.textoEstado, { color: colors.textPrimary }]}>

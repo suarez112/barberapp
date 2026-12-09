@@ -28,3 +28,7 @@ Un negocio es de Colombia (por defecto) o de Venezuela. Pagos, planes, precios y
 - Venezuela: máscara `0414 123 4567` (sin el 0: `414 123 4567`) y placeholder "ej: 0414 123 4567"; el backend acepta el 0 inicial. Al mostrar: "+58 414 123 4567".
 - `numeroParaWhatsApp` / `abrirWhatsApp` reciben el indicativo del negocio (agenda: `TarjetaCita`); el superadmin pasa "57" (plataforma).
 - `TELEFONO_INVALIDO` ya no menciona Colombia.
+
+## Mapa
+
+- `centroMapa(pais)` (en `PAISES_NEGOCIO`): donde arranca el mapa de "Ubicación" (`MapaUbicacion.native.tsx`, prop `centroInicial`) cuando el negocio aún no tiene pin. Colombia: 4.6, -74.1, zoom 5 (como antes); Venezuela: Caracas, 10.48, -66.90, zoom 6. Con pin guardado se acerca al pin, igual que siempre. En la web no hay mapa (solo coordenadas).

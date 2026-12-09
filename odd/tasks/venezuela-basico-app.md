@@ -16,7 +16,7 @@ Objective: a business from Venezuela can register and use bookings, agenda and t
 - T1 S1 inline — registration country selector — done (commit 1)
 - T2 S2 inline — location labels by country — done (commit 2)
 - T3 S3 inline — phone default country, mask, WhatsApp, public booking — done (commit 3)
-- T4 S4 inline — map center by country — pending
+- T4 S4 inline — map center by country — done (commit 4)
 - T5 S5 inline — today by business time zone + test — pending
 
 ## Log
