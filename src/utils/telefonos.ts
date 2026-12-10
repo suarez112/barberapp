@@ -7,6 +7,7 @@ import {
   isSupportedCountry,
   parsePhoneNumberFromString,
 } from "libphonenumber-js/max";
+import { grupos334, mascaraVenezuela } from "./mascaraVenezuela";
 
 // Teléfonos con libphonenumber-js (metadatos completos), con las mismas reglas del
 // backend (src/shared/telefonos.ts): se envían en E.164 ("+573001234567").
@@ -55,16 +56,6 @@ export const normalizarTelefono = (
   return null;
 };
 
-// Colombia y Venezuela se agrupan 3-3-4 ("300 123 4567"); libphonenumber deja "300 1234567"
-const grupos334 = (digitos: string) =>
-  [digitos.slice(0, 3), digitos.slice(3, 6), digitos.slice(6)].filter(Boolean).join(" ");
-
-// Venezuela mientras se escribe: con el 0 inicial "0414 123 4567"; sin él "414 123 4567"
-const mascaraVenezuela = (d: string) =>
-  d.startsWith("0")
-    ? [d.slice(0, 4), d.slice(4, 7), d.slice(7)].filter(Boolean).join(" ")
-    : grupos334(d);
-
 // Máscara de Colombia mientras se escribe: "3001234567" -> "(300) 123-4567".
 // El paréntesis se cierra al escribir el cuarto dígito, para que borrar se sienta natural.
 const mascaraColombia = (d: string) => {
@@ -80,7 +71,10 @@ export const formatearMientrasEscribe = (pais: CountryCode, digitos: string) => 
   const d = digitos.slice(0, MAXIMO_DIGITOS);
   if (!d) return "";
   if (pais === "CO" && d.length <= 10) return mascaraColombia(d);
-  if (pais === "VE" && d.length <= (d.startsWith("0") ? 11 : 10)) return mascaraVenezuela(d);
+  if (pais === "VE") {
+    const ve = mascaraVenezuela(d);
+    if (ve !== null) return ve;
+  }
   return new AsYouType(pais).input(d);
 };
 
