@@ -17,6 +17,7 @@ import {
   sumarDias,
 } from "@/utils/fechas";
 import { hoyEn } from "@/utils/zonaHoraria";
+import { fechaDeReserva } from "../diaReserva";
 import { paisDeNegocio } from "@/utils/paisNegocio";
 import { indicativoDe, paisTelefono } from "@/utils/telefonos";
 import { DatosConfirmacion } from "../components/ConfirmacionCita";
@@ -62,7 +63,12 @@ export function useReserva() {
 
   const [barbero, setBarbero] = useState<Barbero | null>(null);
   const [servicio, setServicio] = useState<Servicio | null>(null);
-  const [dia, setDia] = useState<Dia>(() => crearDia(hoyEn(empresa?.zonaHoraria)));
+  // Solo de hoy a 14 días después (en la zona del negocio, como el backend)
+  const primerDia = hoyEn(empresa?.zonaHoraria);
+  const ultimoDia = sumarDias(primerDia, DIAS_MAXIMOS_RESERVA);
+  // null hasta que la persona elige un día: así sigue la zona del negocio cuando llega
+  const [diaElegido, setDiaElegido] = useState<Dia | null>(null);
+  const dia = diaElegido ?? crearDia(fechaDeReserva(null, primerDia));
   const [hora, setHora] = useState("");
   const [nombre, setNombre] = useState("");
   const tel = useTelefono(paisNegocio);
@@ -74,10 +80,6 @@ export function useReserva() {
   const [confirmacion, setConfirmacion] = useState<DatosConfirmacion | null>(
     null,
   );
-
-  // Solo de hoy a 14 días después (en la zona del negocio, como el backend)
-  const primerDia = hoyEn(empresa?.zonaHoraria);
-  const ultimoDia = sumarDias(primerDia, DIAS_MAXIMOS_RESERVA);
 
   // Horas libres: las calcula el backend para este profesional, servicio y día.
   // Se guarda con la consulta que las pidió: si no coincide con la actual, aún carga.
@@ -131,7 +133,7 @@ export function useReserva() {
     setHora("");
   };
   const elegirDia = (d: Dia) => {
-    setDia(d);
+    setDiaElegido(d);
     setHora("");
   };
 
