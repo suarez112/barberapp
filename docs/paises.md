@@ -10,15 +10,17 @@ Un negocio es de Colombia (por defecto) o de Venezuela. Pagos, planes, precios y
 ## Registro
 
 - Paso 2, sección Ubicación: desplegable "País" (Colombia o Venezuela; `CamposEmpresa` con `elegirPais`, solo en el registro). Cambiar de país borra la ubicación elegida.
-- Colombia: departamento y municipio de la lista oficial (`GET /api/v1/ubicaciones`), como siempre.
-- Venezuela (y cualquier país sin lista): dos campos de texto obligatorios, "Estado" (máx. 60) y "Ciudad o municipio" (máx. 100). Se envían en `departamento` y `ciudad`; el backend los guarda tal cual.
+- Colombia y Venezuela (`usaListaOficial`): desplegables en cascada de la lista oficial (`GET /api/v1/ubicaciones?pais=CO|VE`; `useUbicaciones(pais)` la guarda en caché por país). Colombia: "Departamento" y "Municipio" (DIVIPOLA), como siempre. Venezuela: "Estado" y "Municipio" (INE: 24 entidades, 335 municipios), con la ayuda "Caracas: estado Distrito Capital, municipio Libertador (o el municipio de Miranda donde esté tu negocio)". Se envían en `departamento` y `ciudad`, con el nombre tal como viene de la lista (en mayúsculas).
+- Otro país (sin lista): dos campos de texto obligatorios, "Estado" (máx. 60) y "Ciudad o municipio" (máx. 100); el backend los guarda tal cual.
+- Los desplegables reconocen el valor guardado sin distinguir mayúsculas ni tildes (un negocio de Venezuela que escribió "Miranda" antes de la lista ve "MIRANDA"). Si el valor no está en la lista, el desplegable queda sin elegir.
+- Errores 400 de la lista oficial ("El estado no está en la lista oficial", "La ciudad no es un municipio de ese estado" y los de Colombia): `campoErrorUbicacion(mensaje)` dice a qué campo van y se muestran debajo de él, sin aviso. En el registro vuelve al paso 2; en "Mi negocio", `useMiEmpresa.guardarDatos(cambios, alErrorDeCampo)`.
 - `POST /cuentas/registro/empresa` lleva `pais` ("CO" o "VE"). La app no envía `zonaHoraria`: el backend la asigna según el país (VE → `America/Caracas`).
-- En "Mi negocio" el país no se cambia; un negocio de Venezuela edita su estado y ciudad como texto.
+- En "Mi negocio" el país no se cambia; un negocio de Venezuela edita su estado y municipio con los mismos desplegables.
 
 ## Etiquetas de ubicación
 
-- `etiquetasUbicacion(pais)`: Colombia "Departamento" / "Municipio"; otro país "Estado" / "Ciudad". Las usan "Mi negocio" (`DatosNegocio`: filas y aviso de ubicación incompleta) y la ayuda de "Dirección" en `CamposEmpresa`.
-- `textoUbicacion(partes, pais)`: une la ubicación con comas y, fuera de Colombia, agrega el país ("Caracas, Distrito Capital, Venezuela"). Lo usan la información del negocio en la reserva (`InfoNegocio`) y el superadmin (lista y detalle de negocios, país deducido de la zona). La gráfica del superadmin se llama "Top 5 departamentos o estados".
+- `etiquetasUbicacion(pais)`: Colombia "Departamento" / "Municipio"; Venezuela "Estado" / "Municipio"; otro país "Estado" / "Ciudad". Las usan "Mi negocio" (`DatosNegocio`: filas y aviso de ubicación incompleta) y los campos de `CamposEmpresa`.
+- `textoUbicacion(partes, pais)`: une la ubicación con comas y, fuera de Colombia, agrega el país ("LIBERTADOR, DISTRITO CAPITAL, Venezuela"). Lo usan la información del negocio en la reserva (`InfoNegocio`) y la lista de negocios del superadmin. En el detalle del superadmin, un negocio de Venezuela muestra filas "Estado" y "Municipio"; los demás, "Ubicación". La gráfica del superadmin se llama "Top 5 departamentos o estados".
 
 ## Teléfonos
 

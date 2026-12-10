@@ -90,13 +90,20 @@ export function useMiEmpresa(token: string) {
       });
   }, [token, senal, manejarErrorDeAcceso]);
 
-  // Aviso común para guardar datos o foto; true si se guardó
-  const ejecutar = async (accion: () => Promise<void>, porDefecto: string) => {
+  // Aviso común para guardar datos o foto; true si se guardó.
+  // alErrorDeCampo: si lo muestra debajo de un campo (devuelve true), no se abre el aviso
+  const ejecutar = async (
+    accion: () => Promise<void>,
+    porDefecto: string,
+    alErrorDeCampo?: (error: ApiError) => boolean,
+  ) => {
     try {
       await accion();
       return true;
     } catch (error) {
       if (manejarErrorDeAcceso(error)) return false;
+      if (alErrorDeCampo && error instanceof ApiError && error.status === 400 && alErrorDeCampo(error))
+        return false;
       registrarCausa(porDefecto, error);
       const aviso = describirError(error, { titulo: "No se pudo guardar", porDefecto });
       avisar(aviso.titulo, aviso.mensaje, "error");
@@ -104,11 +111,15 @@ export function useMiEmpresa(token: string) {
     }
   };
 
-  const guardarDatos = (cambios: CambiosEmpresa) =>
-    ejecutar(async () => {
-      setPerfil(await actualizarMiEmpresa(token, cambios));
-      avisar("Datos guardados", "La información del negocio se actualizó.", "exito");
-    }, "No se pudieron guardar los datos.");
+  const guardarDatos = (cambios: CambiosEmpresa, alErrorDeCampo?: (error: ApiError) => boolean) =>
+    ejecutar(
+      async () => {
+        setPerfil(await actualizarMiEmpresa(token, cambios));
+        avisar("Datos guardados", "La información del negocio se actualizó.", "exito");
+      },
+      "No se pudieron guardar los datos.",
+      alErrorDeCampo,
+    );
 
   const guardarUbicacion = (coordenadas: Coordenadas) =>
     ejecutar(async () => {

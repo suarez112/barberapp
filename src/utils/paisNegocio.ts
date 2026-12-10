@@ -41,9 +41,9 @@ export const paisDeNegocio = (
   return PAISES_NEGOCIO.find((p) => p.zona === negocio?.zonaHoraria)?.codigo ?? PAIS_NEGOCIO_POR_DEFECTO;
 };
 
-// Solo Colombia tiene la lista oficial de departamentos y municipios (DIVIPOLA);
-// en los demás países el estado y la ciudad se escriben a mano
-export const usaListaOficial = (pais: string) => pais === "CO";
+// Colombia (DIVIPOLA) y Venezuela (INE) tienen lista oficial: departamento o estado y municipio
+// se eligen de GET /ubicaciones?pais=. En los demás países el estado y la ciudad se escriben a mano
+export const usaListaOficial = (pais: string) => pais === "CO" || pais === "VE";
 
 // Centro del mapa del país; uno sin datos usa el de Colombia
 export const centroMapa = (pais: string): CentroMapa =>
@@ -52,18 +52,31 @@ export const centroMapa = (pais: string): CentroMapa =>
 export const nombrePaisNegocio = (pais: string) =>
   PAISES_NEGOCIO.find((p) => p.codigo === pais)?.nombre ?? pais;
 
-// Cómo se llaman la región y la ciudad: Colombia "Departamento" y "Municipio"; otro país "Estado" y "Ciudad"
+// Cómo se llaman la región y la ciudad: Colombia "Departamento" y "Municipio";
+// Venezuela "Estado" y "Municipio"; otro país "Estado" y "Ciudad"
 export const etiquetasUbicacion = (pais: string) =>
-  usaListaOficial(pais)
+  pais === "CO"
     ? {
         region: "Departamento",
         ciudad: "Municipio",
         ambas: "el departamento y el municipio",
         sinCiudad: "sin el municipio",
       }
-    : { region: "Estado", ciudad: "Ciudad", ambas: "el estado y la ciudad", sinCiudad: "sin la ciudad" };
+    : pais === "VE"
+      ? { region: "Estado", ciudad: "Municipio", ambas: "el estado y el municipio", sinCiudad: "sin el municipio" }
+      : { region: "Estado", ciudad: "Ciudad", ambas: "el estado y la ciudad", sinCiudad: "sin la ciudad" };
 
 // Partes de la ubicación separadas por comas; fuera de Colombia se agrega el país.
-// ["Caracas", "Distrito Capital"] + "VE" -> "Caracas, Distrito Capital, Venezuela"
+// ["LIBERTADOR", "DISTRITO CAPITAL"] + "VE" -> "LIBERTADOR, DISTRITO CAPITAL, Venezuela"
 export const textoUbicacion = (partes: (string | null | undefined)[], pais: string) =>
-  [...partes, usaListaOficial(pais) ? null : nombrePaisNegocio(pais)].filter(Boolean).join(", ");
+  [...partes, pais === "CO" ? null : nombrePaisNegocio(pais)].filter(Boolean).join(", ");
+
+// Campo de un 400 de la lista oficial (backend: ubicacionOficial), para mostrarlo debajo de él.
+// "El estado no está en la lista oficial" o "El departamento no es un departamento de Colombia"
+// -> departamento; "La ciudad no es un municipio de ese estado|departamento" -> ciudad
+export const campoErrorUbicacion = (mensaje: string): "departamento" | "ciudad" | null =>
+  /^La ciudad no es un municipio de ese /.test(mensaje)
+    ? "ciudad"
+    : /^El (estado no está en la lista oficial|departamento no es un departamento de )/.test(mensaje)
+      ? "departamento"
+      : null;

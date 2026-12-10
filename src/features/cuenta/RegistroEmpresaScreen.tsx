@@ -21,6 +21,8 @@ import { estilosTexto } from "@/components/ui/estilosTexto";
 import TituloSeccion from "@/components/ui/TituloSeccion";
 import { useTelefono } from "@/hooks/useTelefono";
 import { describirError, registrarCausa } from "@/services/api/errores";
+import { ApiError } from "@/services/api/http";
+import { campoErrorUbicacion } from "@/utils/paisNegocio";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { avisar } from "@/utils/dialogos";
 import EnlacePublico from "../enlace/EnlacePublico";
@@ -278,6 +280,15 @@ export default function RegistroEmpresaScreen() {
       await iniciarCuenta(respuesta.usuario, respuesta.token);
       setRegistrada(respuesta);
     } catch (error) {
+      // Estado o municipio fuera de la lista oficial: el mensaje va debajo de su campo (paso 2)
+      const campo =
+        error instanceof ApiError && error.status === 400 ? campoErrorUbicacion(error.message) : null;
+      if (campo && error instanceof ApiError) {
+        setErrores({ [campo]: error.message });
+        setPaso(2);
+        foco.enfocarPrimero();
+        return;
+      }
       registrarCausa("Registro de empresa", error);
       const aviso = describirError(error, {
         titulo: "No se pudo registrar",

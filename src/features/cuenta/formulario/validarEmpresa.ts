@@ -167,7 +167,9 @@ export function validarEmpresa(v: ValoresEmpresa): Resultado {
         : null,
     ...(usaListaOficial(v.pais)
       ? {
-          departamento: !v.departamento ? "Elige el departamento del negocio." : null,
+          departamento: !v.departamento
+            ? `Elige el ${v.pais === "VE" ? "estado" : "departamento"} del negocio.`
+            : null,
           ciudad: !v.ciudad ? "Elige el municipio del negocio." : null,
         }
       : {

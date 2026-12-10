@@ -129,7 +129,13 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                 filas={[
                   ["Categoría", texto(n.categoria)],
                   ["Dirección", texto(n.direccion)],
-                  ["Ubicación", texto(textoUbicacion([n.municipio, n.departamento], paisDeNegocio(n)))],
+                  // Venezuela: "Estado" y "Municipio" por separado, con los nombres del backend
+                  ...(paisDeNegocio(n) === "VE"
+                    ? ([
+                        ["Estado", texto(n.departamento)],
+                        ["Municipio", texto(n.municipio)],
+                      ] as [string, string][])
+                    : ([["Ubicación", texto(textoUbicacion([n.municipio, n.departamento], paisDeNegocio(n)))]] as [string, string][])),
                   ["Registro", formatearFecha(n.fechaRegistro)],
                   [
                     "Administrador(a)",

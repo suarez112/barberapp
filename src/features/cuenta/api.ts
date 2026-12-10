@@ -234,5 +234,7 @@ export type Departamento = {
   municipios: { codigo: string; nombre: string }[];
 };
 
-// Departamentos de Colombia con sus municipios (lista oficial DIVIPOLA). Solo existe para Colombia
-export const listarUbicaciones = () => request<Departamento[]>("/api/v1/ubicaciones");
+// Departamentos (o estados) con sus municipios: lista oficial de Colombia (DIVIPOLA) o
+// Venezuela (INE). Otro país responde una lista vacía
+export const listarUbicaciones = (pais: string) =>
+  request<Departamento[]>(`/api/v1/ubicaciones?pais=${encodeURIComponent(pais)}`);

@@ -27,7 +27,7 @@ src/
                    (admin, agenda, bloqueos, cartera, clientes, cuenta, equipo, inicio, legal, micuenta,
                    negocio, notificaciones, panel, productos, reservas, servicios, sesion, superadmin)
   features/cuenta/formulario/  formulario de negocio compartido por registro y "Mi negocio": CamposEmpresa (código con
-                   disponibilidad en vivo, departamento/municipio de GET /api/v1/ubicaciones, horario en 7 filas con
+                   disponibilidad en vivo, departamento o estado y municipio de GET /api/v1/ubicaciones?pais=CO|VE, horario en 7 filas con
                    Abierto/Cerrado y desplegables, "Copiar el horario del lunes a todos los días" = `copiarLunes`; prop `secciones` "negocio" | "operacion" | "todas" (por
                    defecto todo junto; la parte oculta sigue montada con display: "none"), validarEmpresa
   components/      UI compartida: ui/ (botones, campos, selectores), layout/ (Pantalla, AppHeader: barra fija de 56 px con
