@@ -21,8 +21,7 @@ export default function RootLayout() {
   // Título, descripción, dirección oficial y vista previa de cada ruta (solo web)
   useMetaPagina(ruta, typeof codigo === "string" ? codigo : null);
 
-  // Ninguna pantalla usa la familia PlusJakartaSans_* (el texto sale con la fuente del sistema), así que
-  // no se descargan sus 4 TTF (~380 KB) ni se bloquea el primer dibujo esperándolas.
+  // Ninguna pantalla carga la letra PlusJakartaSans: todo el texto se ve con la del sistema.
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
   }, []);
