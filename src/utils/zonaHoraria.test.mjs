@@ -41,3 +41,21 @@ test("fechaEn convierte un instante y cambia de mes y de año", () => {
   assert.equal(fechaEn(ms("2027-01-01T03:30:00Z"), "America/Caracas"), "2026-12-31");
   assert.equal(fechaEn(ms("2027-01-01T04:00:00Z"), "America/Caracas"), "2027-01-01");
 });
+
+test("repetir la misma zona da lo mismo y las zonas no se mezclan (formateador reutilizado)", () => {
+  const casos = [
+    ["2026-12-10T04:30:00Z", "America/Caracas", "2026-12-10"],
+    ["2026-12-10T04:30:00Z", "America/Bogota", "2026-12-09"],
+    ["2027-01-01T03:30:00Z", "America/Caracas", "2026-12-31"],
+    ["2027-01-01T04:00:00Z", "America/Caracas", "2027-01-01"],
+    ["2026-12-10T04:30:00Z", "Zona/Inventada", "2026-12-09"],
+    ["2026-12-10T04:30:00Z", "  ", "2026-12-09"],
+    ["2026-12-10T05:00:00Z", "America/Bogota", "2026-12-10"],
+  ];
+  // Dos vueltas intercalando zonas: el formateador guardado no fija la fecha ni la zona
+  for (let vuelta = 0; vuelta < 2; vuelta++) {
+    for (const [iso, zona, esperado] of casos) {
+      assert.equal(fechaEn(ms(iso), zona), esperado, `${vuelta} ${zona} ${iso}`);
+    }
+  }
+});
