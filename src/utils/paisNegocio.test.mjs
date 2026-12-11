@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   campoErrorUbicacion,
+  ejemploBusquedaCliente,
   etiquetasUbicacion,
   paisDeNegocio,
   textoUbicacion,
@@ -43,6 +44,20 @@ test("etiquetas de la ubicación según el país", () => {
 test("fuera de Colombia la ubicación lleva el país", () => {
   assert.equal(textoUbicacion(["LIBERTADOR", "DISTRITO CAPITAL"], "VE"), "LIBERTADOR, DISTRITO CAPITAL, Venezuela");
   assert.equal(textoUbicacion(["MEDELLÍN", "ANTIOQUIA"], "CO"), "MEDELLÍN, ANTIOQUIA");
+});
+
+test("el ejemplo del buscador de clientes sigue el país del negocio", () => {
+  assert.equal(ejemploBusquedaCliente("CO"), "ej: Juan o 300 123");
+  assert.equal(ejemploBusquedaCliente("VE"), "ej: Juan o 414 123");
+  assert.equal(ejemploBusquedaCliente("MX"), "ej: Juan o 123");
+  assert.equal(ejemploBusquedaCliente(""), "ej: Juan o 123");
+});
+
+test("los dígitos del ejemplo encuentran un teléfono guardado de ese país (E.164)", () => {
+  const digitos = (pais) => ejemploBusquedaCliente(pais).replace(/\D/g, "");
+  assert.ok("573001234567".includes(digitos("CO")));
+  assert.ok("584141234567".includes(digitos("VE")));
+  assert.ok(!"584141234567".includes("0414123"));
 });
 
 test("el error 400 de la lista oficial va al campo que corresponde", () => {

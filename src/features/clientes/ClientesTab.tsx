@@ -7,10 +7,12 @@ import TextoInfo from "@/components/ui/TextoInfo";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { confirmar } from "@/utils/dialogos";
 import { normalizar } from "@/utils/formato";
+import { ejemploBusquedaCliente, paisDeNegocio } from "@/utils/paisNegocio";
 import { soloDigitos } from "@/utils/telefonos";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { useNegocio } from "../negocio/NegocioProvider";
 import { useRefrescoPanel } from "../panel/RefrescoPanel";
 import { Bloqueado, Cliente } from "./api";
 import TarjetaBloqueado from "./components/TarjetaBloqueado";
@@ -23,6 +25,7 @@ type Filtro = "todos" | "bloqueados";
 export default function ClientesTab({ token }: { token: string }) {
   const { colors } = useAppTheme();
   const c = useClientes(token);
+  const { empresa } = useNegocio();
   useRefrescoPanel(c.refrescar);
   const [filtro, setFiltro] = useState<Filtro>("todos");
 
@@ -81,7 +84,7 @@ export default function ClientesTab({ token }: { token: string }) {
     <View>
       <CampoTexto
         etiqueta="Buscar cliente"
-        placeholder="ej: Juan o 300 123"
+        placeholder={ejemploBusquedaCliente(paisDeNegocio(empresa))}
         ayuda="Busca por nombre o por teléfono"
         value={c.busqueda}
         onChangeText={c.setBusqueda}
