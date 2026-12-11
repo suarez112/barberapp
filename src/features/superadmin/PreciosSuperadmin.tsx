@@ -24,7 +24,15 @@ import TarjetaLista, { ListaTarjetas } from "./components/TarjetaLista";
 import { HORAS_DEL_DIA, hoyEnZona, sumarDiasAFecha } from "./fechasFiltro";
 import { formatearNumero, formatearPesos } from "./formato";
 import { useSuperadmin } from "./SuperadminContext";
-import { CamposTarifa, descuentoAPorcentaje, ErroresTarifa, formatearFechaEnZona, validarTarifa } from "./tarifas";
+import {
+  CamposTarifa,
+  descuentoAPorcentaje,
+  ErroresTarifa,
+  esTarifaInicial,
+  formatearFechaEnZona,
+  textoRigeDesde,
+  validarTarifa,
+} from "./tarifas";
 import { useCargar } from "./useCargar";
 import { useCelular } from "./useCelular";
 
@@ -61,6 +69,7 @@ export default function PreciosSuperadmin() {
   const { datos, cargando, error, recargar } = useCargar((t, signal) => listarTarifas(t, signal), "tarifas");
   const zona = datos?.zonaHoraria ?? "America/Bogota";
   const fecha = (valor: string) => formatearFechaEnZona(valor, zona);
+  const rigeDesde = (valor: string) => textoRigeDesde(valor, zona);
   const hoyZona = hoyEnZona(zona);
 
   const [campos, setCampos] = useState<CamposTarifa | null>(null);
@@ -140,7 +149,7 @@ export default function PreciosSuperadmin() {
       titulo: "Rige desde",
       ancho: 3,
       minimo: 150,
-      render: (t) => <Text style={[styles.principal, { color: colors.textPrimary }]}>{fecha(t.vigenteDesde)}</Text>,
+      render: (t) => <Text style={[styles.principal, { color: colors.textPrimary }]}>{rigeDesde(t.vigenteDesde)}</Text>,
     },
     {
       clave: "primer",
@@ -201,7 +210,7 @@ export default function PreciosSuperadmin() {
   const tarjeta = (t: Tarifa) => (
     <TarjetaLista
       key={t.id}
-      titulo={`Desde ${fecha(t.vigenteDesde)}`}
+      titulo={esTarifaInicial(t.vigenteDesde) ? rigeDesde(t.vigenteDesde) : `Desde ${fecha(t.vigenteDesde)}`}
       subtitulo={`Creada por ${t.creadaPor} · ${fecha(t.creadaEn)}`}
       insignia={
         t.estado === "programada" ? <InsigniaEstado texto="Programada" tono="info" /> : <InsigniaEstado texto="Anterior" tono="apagado" />
@@ -255,7 +264,7 @@ export default function PreciosSuperadmin() {
                   titulo="Tarifa vigente"
                   filas={[
                     ...filasTarifa(vigente),
-                    ["Rige desde", fecha(vigente.vigenteDesde)],
+                    ["Rige desde", rigeDesde(vigente.vigenteDesde)],
                     ["Creada por", vigente.creadaPor],
                     ["Motivo", vigente.motivo],
                   ]}
