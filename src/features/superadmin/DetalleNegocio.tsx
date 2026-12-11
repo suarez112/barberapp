@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
 import Tocable from "@/components/ui/Tocable";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { paisDeNegocio, textoUbicacion } from "@/utils/paisNegocio";
 import { obtenerNegocio } from "./api";
 import AccionNegocioModal, { TipoAccion } from "./components/AccionNegocioModal";
 import EstadoCarga from "./components/EstadoCarga";
@@ -128,7 +129,13 @@ export default function DetalleNegocio({ id, onVolver }: Props) {
                 filas={[
                   ["Categoría", texto(n.categoria)],
                   ["Dirección", texto(n.direccion)],
-                  ["Ubicación", texto([n.municipio, n.departamento].filter(Boolean).join(", "))],
+                  // Venezuela: "Estado" y "Municipio" por separado, con los nombres del backend
+                  ...(paisDeNegocio(n) === "VE"
+                    ? ([
+                        ["Estado", texto(n.departamento)],
+                        ["Municipio", texto(n.municipio)],
+                      ] as [string, string][])
+                    : ([["Ubicación", texto(textoUbicacion([n.municipio, n.departamento], paisDeNegocio(n)))]] as [string, string][])),
                   ["Registro", formatearFecha(n.fechaRegistro)],
                   [
                     "Administrador(a)",

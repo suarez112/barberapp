@@ -14,10 +14,12 @@ import { duracionEnMinutos } from "@/utils/disponibilidad";
 import {
   crearDia,
   DIAS_MAXIMOS_RESERVA,
-  hoyColombiaISO,
   sumarDias,
 } from "@/utils/fechas";
-import { indicativoDe, PAIS_POR_DEFECTO } from "@/utils/telefonos";
+import { hoyEn } from "@/utils/zonaHoraria";
+import { fechaDeReserva, horaDelDia } from "../diaReserva";
+import { paisDeNegocio } from "@/utils/paisNegocio";
+import { indicativoDe, paisTelefono } from "@/utils/telefonos";
 import { DatosConfirmacion } from "../components/ConfirmacionCita";
 
 const HORA_OCUPADA = "Esa hora acaba de ocuparse, elige otra";
@@ -27,6 +29,8 @@ export function useReserva() {
   const { empresa } = useNegocio();
   const { agregarCita } = useAgenda();
   const { usuario, token, actualizarUsuario } = useCuenta();
+  // El indicativo por defecto es el del país del negocio; la bandera permite elegir otro
+  const paisNegocio = paisDeNegocio(empresa);
 
   // Cliente con sesión: reserva con los datos de su cuenta (el backend ignora
   // los del formulario). Una cuenta sin esos datos los escribe como invitado.
@@ -36,7 +40,8 @@ export function useReserva() {
       ? {
           nombre: cliente.nombre,
           telefono: cliente.telefono,
-          indicativo: cliente.indicativo ?? indicativoDe(PAIS_POR_DEFECTO),
+          // El backend usa los datos de la cuenta; el teléfono ya viene en E.164
+          indicativo: cliente.indicativo ?? indicativoDe(paisTelefono(paisNegocio)),
         }
       : null;
   // Un cliente que ya aceptó no ve la casilla, salvo que haya una versión nueva
@@ -58,10 +63,18 @@ export function useReserva() {
 
   const [barbero, setBarbero] = useState<Barbero | null>(null);
   const [servicio, setServicio] = useState<Servicio | null>(null);
-  const [dia, setDia] = useState<Dia>(() => crearDia(hoyColombiaISO()));
-  const [hora, setHora] = useState("");
+  // Solo de hoy a 14 días después (en la zona del negocio, como el backend)
+  const primerDia = hoyEn(empresa?.zonaHoraria);
+  const ultimoDia = sumarDias(primerDia, DIAS_MAXIMOS_RESERVA);
+  // null hasta que la persona elige un día: así sigue la zona del negocio cuando llega
+  const [diaElegido, setDiaElegido] = useState<Dia | null>(null);
+  const dia = diaElegido ?? crearDia(fechaDeReserva(null, primerDia));
+  // La hora queda ligada al día en que se eligió: si el día cambia solo, deja de valer
+  const [horaElegida, setHoraElegida] = useState<{ fecha: string; hora: string } | null>(null);
+  const hora = horaDelDia(horaElegida, dia.fechaFull);
+  const setHora = (h: string) => setHoraElegida(h ? { fecha: dia.fechaFull, hora: h } : null);
   const [nombre, setNombre] = useState("");
-  const tel = useTelefono();
+  const tel = useTelefono(paisNegocio);
   // La casilla de autorización empieza sin marcar
   const [aceptaDatos, setAceptaDatos] = useState(false);
   // Qué corregir, debajo de cada campo
@@ -70,10 +83,6 @@ export function useReserva() {
   const [confirmacion, setConfirmacion] = useState<DatosConfirmacion | null>(
     null,
   );
-
-  // Solo de hoy a 14 días después (hora de Colombia, como el backend)
-  const primerDia = hoyColombiaISO();
-  const ultimoDia = sumarDias(primerDia, DIAS_MAXIMOS_RESERVA);
 
   // Horas libres: las calcula el backend para este profesional, servicio y día.
   // Se guarda con la consulta que las pidió: si no coincide con la actual, aún carga.
@@ -127,7 +136,7 @@ export function useReserva() {
     setHora("");
   };
   const elegirDia = (d: Dia) => {
-    setDia(d);
+    setDiaElegido(d);
     setHora("");
   };
 
@@ -158,7 +167,7 @@ export function useReserva() {
     if (!servicio) faltantes.push("Seleccionar un Servicio");
     if (!hora) faltantes.push("Seleccionar la Hora de la cita");
 
-    // Invitado: el teléfono se envía en E.164, validado como en el backend
+    // Invitado: el teléfono se envía en E.164 con el indicativo del país elegido en la bandera
     let datos = datosCuenta;
     if (!datosCuenta) {
       const telefono = tel.validar();

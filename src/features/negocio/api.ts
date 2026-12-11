@@ -36,6 +36,9 @@ export type PerfilPublico = {
   googleMapsUrl: string | null;
   // WhatsApp de contacto del negocio (https://wa.me/<número>); null si no lo configuró
   whatsappUrl: string | null;
+  // País (ISO de 2 letras) y zona horaria del negocio
+  pais?: string;
+  zonaHoraria?: string;
 };
 
 export const obtenerPerfilPublico = (codigo: string) =>

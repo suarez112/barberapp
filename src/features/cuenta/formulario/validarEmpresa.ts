@@ -1,5 +1,6 @@
 import { DatosEmpresa, DiaHorarioEnvio, PerfilEmpresa } from "../api";
 import { claveValida, MENSAJE_CLAVE } from "@/utils/clave";
+import { PAIS_NEGOCIO_POR_DEFECTO, paisDeNegocio, usaListaOficial } from "@/utils/paisNegocio";
 
 // Horario de un día en el formulario
 export type DiaFormulario = { dia: number; abierto: boolean; apertura: string; cierre: string };
@@ -11,6 +12,9 @@ export type ValoresEmpresa = {
   codigoAcceso: string;
   nombreAdministradora: string;
   numeroEmpleados: number | null;
+  // País del negocio: se elige en el registro; en "Mi negocio" es el guardado (no se cambia)
+  pais: string;
+  // Colombia: departamento y municipio de la lista oficial. Otro país: estado y ciudad escritos
   departamento: string | null;
   ciudad: string | null;
   direccion: string;
@@ -48,6 +52,7 @@ export const VALORES_VACIOS: ValoresEmpresa = {
   codigoAcceso: "",
   nombreAdministradora: "",
   numeroEmpleados: null,
+  pais: PAIS_NEGOCIO_POR_DEFECTO,
   departamento: null,
   ciudad: null,
   direccion: "",
@@ -70,6 +75,7 @@ export const valoresDesdePerfil = (p: PerfilEmpresa): ValoresEmpresa => {
     codigoAcceso: p.codigoAcceso,
     nombreAdministradora: p.nombreAdministradora,
     numeroEmpleados: p.numeroEmpleados,
+    pais: paisDeNegocio(p),
     departamento: p.departamento,
     ciudad: p.departamento ? p.ciudad : null,
     direccion: p.direccion,
@@ -159,8 +165,17 @@ export function validarEmpresa(v: ValoresEmpresa): Resultado {
       : !CODIGO.test(v.codigoAcceso)
         ? "Usa solo letras sin tildes ni ñ y números, sin espacios, máximo 10."
         : null,
-    departamento: !v.departamento ? "Elige el departamento del negocio." : null,
-    ciudad: !v.ciudad ? "Elige el municipio del negocio." : null,
+    ...(usaListaOficial(v.pais)
+      ? {
+          departamento: !v.departamento
+            ? `Elige el ${v.pais === "VE" ? "estado" : "departamento"} del negocio.`
+            : null,
+          ciudad: !v.ciudad ? "Elige el municipio del negocio." : null,
+        }
+      : {
+          departamento: revisarTexto(v.departamento ?? "", "el estado del negocio", 60),
+          ciudad: revisarTexto(v.ciudad ?? "", "la ciudad o municipio del negocio", 100),
+        }),
     direccion: revisarTexto(v.direccion, "la dirección del negocio", 200),
     horario: revisarHorario(dias),
   });
@@ -180,8 +195,8 @@ export function validarEmpresa(v: ValoresEmpresa): Resultado {
       categoria: v.categoria.trim(),
       codigoAcceso: v.codigoAcceso,
       direccion: v.direccion.trim(),
-      departamento: v.departamento ?? "",
-      ciudad: v.ciudad ?? "",
+      departamento: (v.departamento ?? "").trim(),
+      ciudad: (v.ciudad ?? "").trim(),
       horario,
       nombreAdministradora: v.nombreAdministradora.trim(),
       numeroEmpleados: v.numeroEmpleados ?? 1,

@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import type { CentroMapa } from "@/utils/paisNegocio";
 import { PropsMapa, Punto } from "./mapaTipos";
-
-// Centro de Colombia, muy alejado, cuando aún no hay ubicación
-const COLOMBIA = { latitude: 4.6, longitude: -74.1, zoom: 5 };
 // Cerca, como para ver la cuadra del negocio
 const ZOOM_CERCA = 18;
 
@@ -14,7 +12,7 @@ const LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist";
 
 // Página del mapa. Avisa a la app con postMessage:
 // { tipo: "listo" }, { tipo: "error" } o { tipo: "mover", lat, lng }
-const paginaMapa = (punto: Punto | null, color: string) => `<!DOCTYPE html>
+const paginaMapa = (punto: Punto | null, centro: CentroMapa, color: string) => `<!DOCTYPE html>
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="${LEAFLET}/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
@@ -30,8 +28,8 @@ const paginaMapa = (punto: Punto | null, color: string) => `<!DOCTYPE html>
   if (typeof L === "undefined") { avisar({ tipo: "error" }); } else {
     var inicio = ${JSON.stringify(punto)};
     var mapa = L.map("mapa", { zoomControl: true }).setView(
-      inicio ? [inicio.latitude, inicio.longitude] : [${COLOMBIA.latitude}, ${COLOMBIA.longitude}],
-      inicio ? ${ZOOM_CERCA} : ${COLOMBIA.zoom});
+      inicio ? [inicio.latitude, inicio.longitude] : [${centro.latitude}, ${centro.longitude}],
+      inicio ? ${ZOOM_CERCA} : ${centro.zoom});
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap"
@@ -60,12 +58,13 @@ const paginaMapa = (punto: Punto | null, color: string) => `<!DOCTYPE html>
 
 // Mapa de OpenStreetMap (Leaflet en un WebView) con un pin arrastrable.
 // Tocar el mapa también mueve el pin. Funciona en Expo Go y sin clave de Google.
-export default function MapaUbicacion({ punto, centrar, onMover }: PropsMapa) {
+// Sin pin arranca en el país del negocio (centroInicial), muy alejado.
+export default function MapaUbicacion({ punto, centroInicial, centrar, onMover }: PropsMapa) {
   const { colors } = useAppTheme();
   const web = useRef<WebView<object>>(null);
   const [estado, setEstado] = useState<"cargando" | "listo" | "error">("cargando");
   // La página se arma una sola vez: después el pin se mueve con ponerPin
-  const [html] = useState(() => paginaMapa(punto, colors.primary));
+  const [html] = useState(() => paginaMapa(punto, centroInicial, colors.primary));
 
   // El pin vino del GPS: el mapa se acerca a él
   useEffect(() => {

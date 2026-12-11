@@ -140,6 +140,8 @@ export type NegocioResumen = {
   precioMensual?: number;
   // Zona horaria del negocio (IANA, ej. "America/Bogota"): sus fechas se cuentan en ella
   zonaHoraria?: string;
+  // País del negocio (ISO de 2 letras, ej. "CO", "VE"); si no viene, se deduce de la zona
+  pais?: string;
   municipio: string | null;
   departamento: string | null;
   fechaRegistro: string;

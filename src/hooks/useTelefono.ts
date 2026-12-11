@@ -6,14 +6,18 @@ import {
   formatearMientrasEscribe,
   indicativoDe,
   normalizarTelefono,
+  paisTelefono,
   separarPais,
   soloDigitos,
 } from "@/utils/telefonos";
 
-// Estado de un campo de teléfono: país (Colombia por defecto) y número formateado
-// mientras se escribe. Pegar o escribir "+52 …" cambia el país solo.
-export function useTelefono() {
-  const [pais, setPais] = useState<CountryCode>(PAIS_POR_DEFECTO);
+// Estado de un campo de teléfono: país y número formateado mientras se escribe. El país por
+// defecto es el del negocio (paisNegocio, ej. "VE"); sin negocio, Colombia. Pegar o escribir
+// "+52 …" o tocar la bandera elige otro; cargar() y limpiar() vuelven al del negocio.
+export function useTelefono(paisNegocio: string = PAIS_POR_DEFECTO) {
+  // null = el del negocio (si llega después, el campo lo toma)
+  const [paisElegido, setPais] = useState<CountryCode | null>(null);
+  const pais = paisElegido ?? paisTelefono(paisNegocio);
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
   // true once the user typed or picked a country since the last cargar/limpiar
@@ -71,7 +75,7 @@ export function useTelefono() {
     setTocado(false);
     const numero = e164 ? parsePhoneNumberFromString(e164) : undefined;
     if (!numero?.country) {
-      setPais(PAIS_POR_DEFECTO);
+      setPais(null);
       setTexto("");
       return;
     }
@@ -80,7 +84,7 @@ export function useTelefono() {
   };
 
   const limpiar = () => {
-    setPais(PAIS_POR_DEFECTO);
+    setPais(null);
     setTexto("");
     setError(null);
     setTocado(false);

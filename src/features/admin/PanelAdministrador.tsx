@@ -75,7 +75,7 @@ export default function PanelAdministrador({ personal }: { personal: Personal })
 
   // Los días restantes cambian a medianoche; también puede haber cambiado
   // el plan mientras la app estaba cerrada
-  useRefrescoDiario(actualizarSuscripcion);
+  useRefrescoDiario(actualizarSuscripcion, perfil?.zonaHoraria);
 
   // Guardar "Mi negocio" marca el paso del horario en la guía
   const guardarDatos: typeof guardarDatosNegocio = async (...args) => {

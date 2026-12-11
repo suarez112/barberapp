@@ -15,7 +15,10 @@ import {
   minutosAHora,
 } from "@/utils/disponibilidad";
 import { filasDeBloqueos, tramoAlTocar } from "@/utils/horasReserva";
-import { fechaISO, hoyColombiaISO, MESES_CORTOS } from "@/utils/fechas";
+import { fechaISO, MESES_CORTOS } from "@/utils/fechas";
+import { hoyEn } from "@/utils/zonaHoraria";
+import { lunesDeFecha } from "./semana";
+import { useNegocio } from "@/features/negocio/NegocioProvider";
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useState } from "react";
 import {
@@ -122,10 +125,6 @@ const bloqueoTemporal = (datos: NuevoBloqueo, nombre: string): Bloqueo => ({
   motivo: datos.motivo ?? null,
 });
 
-// Lunes de la semana de esa fecha
-const lunesDe = (d: Date) =>
-  new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
-
 const mesDe = (fecha: string) => MESES_CORTOS[Number(fecha.slice(5, 7)) - 1];
 
 // "2026-10-21" -> "miércoles 21 oct"
@@ -190,7 +189,10 @@ export default function BloqueoSemanal({
   // Bloqueos que se están liberando: se muestran libres mientras responde el servidor
   const [liberando, setLiberando] = useState<Set<string>>(new Set());
 
-  const lunes = lunesDe(new Date());
+  const zonaNegocio = useNegocio().empresa?.zonaHoraria;
+  // La semana se ancla a la fecha del negocio, no a la del dispositivo
+  const hoy = hoyEn(zonaNegocio);
+  const lunes = lunesDeFecha(hoy);
   const dias: DiaTabla[] = Array.from({ length: 7 }, (_, i) => {
     const f = new Date(
       lunes.getFullYear(),
@@ -246,8 +248,6 @@ export default function BloqueoSemanal({
 
   const inicioNegocio = horario24AMinutos(apertura);
   const finNegocio = horario24AMinutos(cierre);
-  const hoy = hoyColombiaISO();
-
 
   const etiquetaSemana =
     mesDe(primero.fecha) === mesDe(ultimo.fecha)

@@ -18,6 +18,12 @@ import { useRegistroError } from "@/hooks/useFocoError";
 import type { EstadoTelefono } from "@/hooks/useTelefono";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { COLORES } from "@/theme/paleta";
+import {
+  etiquetasUbicacion,
+  nombrePaisNegocio,
+  PAISES_NEGOCIO,
+  usaListaOficial,
+} from "@/utils/paisNegocio";
 import { horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
 import { useCategorias } from "../../categorias/useCategorias";
 import { EstadoCodigo, useCodigoDisponible } from "./useCodigoDisponible";
@@ -83,7 +89,16 @@ type Props = {
   refCodigo?: RefCampo;
   // Solo el registro: al salir del nombre, si el código está vacío, se sugiere uno a partir del nombre
   sugerirCodigo?: boolean;
+  // Solo el registro: se elige el país del negocio (en "Mi negocio" el país ya no cambia)
+  elegirPais?: boolean;
 };
+
+const sinTildes = (t: string) =>
+  t.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toUpperCase();
+const mismoNombre = (oficial: string, elegido: string | null) =>
+  !!elegido && sinTildes(oficial) === sinTildes(elegido);
+
+const OPCIONES_PAIS =PAISES_NEGOCIO.map((p) => ({ valor: p.codigo, etiqueta: p.nombre }));
 
 export type SeccionesEmpresa = "negocio" | "operacion" | "todas";
 
@@ -99,9 +114,10 @@ export default function CamposEmpresa({
   alEnviarCodigo,
   refCodigo,
   sugerirCodigo = false,
+  elegirPais = false,
 }: Props) {
   const { colors } = useAppTheme();
-  const { departamentos, error: errorUbicaciones, reintentar } = useUbicaciones();
+  const { departamentos, error: errorUbicaciones, reintentar } = useUbicaciones(valores.pais);
   const estadoCodigo = useCodigoDisponible(valores.codigoAcceso, codigoActual);
   const { categorias, error: errorCategorias, reintentar: reintentarCategorias } = useCategorias();
   // El error del horario no es un campo: al enviar, el foco va a su mensaje (hooks/useFocoError)
@@ -135,7 +151,13 @@ export default function CamposEmpresa({
     if (sugerido) onCambiar({ codigoAcceso: sugerido });
   };
 
-  const departamento = departamentos?.find((d) => d.nombre === valores.departamento);
+  // Sin distinguir mayúsculas ni tildes: un negocio de Venezuela guardado antes de la lista
+  // oficial pudo escribir "Miranda" y la lista dice "MIRANDA"
+  const departamento = departamentos?.find((d) => mismoNombre(d.nombre, valores.departamento));
+  const municipio = departamento?.municipios.find((m) => mismoNombre(m.nombre, valores.ciudad));
+  const etiquetas = etiquetasUbicacion(valores.pais);
+  const regionMinuscula = etiquetas.region.toLowerCase();
+  const regionPlural = valores.pais === "VE" ? "estados" : "departamentos";
   const colorCodigo =
     estadoCodigo === "disponible"
       ? colors.exitoTexto
@@ -302,12 +324,53 @@ export default function CamposEmpresa({
 
       <View style={secciones === "negocio" ? styles.oculta : null}>
       <TituloSeccion>UBICACIÓN</TituloSeccion>
-      {errorUbicaciones ? (
+      {elegirPais ? (
+        <Desplegable
+          etiqueta="País"
+          obligatorio
+          ayuda="Elige el país donde está el negocio"
+          placeholder="Elige el país"
+          opciones={OPCIONES_PAIS}
+          valor={valores.pais}
+          onCambiar={(pais) =>
+            // Otro país: la ubicación elegida o escrita ya no aplica
+            pais !== valores.pais && onCambiar({ pais, departamento: null, ciudad: null })
+          }
+        />
+      ) : null}
+      {!usaListaOficial(valores.pais) ? (
+        // Sin lista oficial (ni Colombia ni Venezuela): el estado y la ciudad se escriben
+        <>
+          <CampoTexto
+            etiqueta="Estado"
+            obligatorio
+            error={errores.departamento}
+            ayuda="Estado donde está el negocio"
+            placeholder="ej: Miranda"
+            maxLength={60}
+            autoCapitalize="words"
+            value={valores.departamento ?? ""}
+            onChangeText={(t) => onCambiar({ departamento: t })}
+          />
+          <CampoTexto
+            etiqueta="Ciudad o municipio"
+            obligatorio
+            error={errores.ciudad}
+            ayuda="Ciudad o municipio donde está el negocio"
+            placeholder="ej: Caracas"
+            maxLength={100}
+            autoCapitalize="words"
+            textContentType="addressCity"
+            value={valores.ciudad ?? ""}
+            onChangeText={(t) => onCambiar({ ciudad: t })}
+          />
+        </>
+      ) : errorUbicaciones ? (
         <View>
           <Text style={[styles.ayuda, { color: colors.error }]}>{errorUbicaciones}</Text>
           <Boton
             titulo="REINTENTAR"
-            ayuda="Vuelve a cargar los departamentos y municipios"
+            ayuda={`Vuelve a cargar los ${regionPlural} y municipios`}
             variante="secundario"
             onPress={reintentar}
           />
@@ -317,17 +380,17 @@ export default function CamposEmpresa({
       ) : (
         <>
           <Desplegable
-            etiqueta="Departamento"
+            etiqueta={etiquetas.region}
             buscable
             obligatorio
             error={errores.departamento}
-            ayuda="Abre la lista de departamentos de Colombia"
-            placeholder="Elige el departamento"
+            ayuda={`Abre la lista de ${regionPlural} de ${nombrePaisNegocio(valores.pais)}`}
+            placeholder={`Elige el ${regionMinuscula}`}
             opciones={departamentos.map((d) => ({ valor: d.nombre, etiqueta: d.nombre }))}
-            valor={valores.departamento}
+            valor={departamento?.nombre ?? null}
             onCambiar={(nombre) =>
-              // Otro departamento: el municipio elegido ya no aplica
-              nombre !== valores.departamento &&
+              // Otro departamento o estado: el municipio elegido ya no aplica
+              nombre !== departamento?.nombre &&
               onCambiar({ departamento: nombre, ciudad: null })
             }
           />
@@ -336,22 +399,28 @@ export default function CamposEmpresa({
             buscable
             obligatorio
             error={errores.ciudad}
-            ayuda={departamento ? "Abre la lista de municipios" : "Primero elige el departamento"}
-            placeholder={departamento ? "Elige el municipio" : "Primero elige el departamento"}
+            ayuda={departamento ? "Abre la lista de municipios" : `Primero elige el ${regionMinuscula}`}
+            placeholder={departamento ? "Elige el municipio" : `Primero elige el ${regionMinuscula}`}
             deshabilitado={!departamento}
             opciones={(departamento?.municipios ?? []).map((m) => ({
               valor: m.nombre,
               etiqueta: m.nombre,
             }))}
-            valor={valores.ciudad}
+            valor={municipio?.nombre ?? null}
             onCambiar={(nombre) => onCambiar({ ciudad: nombre })}
           />
+          {valores.pais === "VE" ? (
+            <Text style={[styles.ayuda, { color: colors.textSecondary }]}>
+              Caracas: estado Distrito Capital, municipio Libertador (o el municipio de Miranda donde
+              esté tu negocio)
+            </Text>
+          ) : null}
         </>
       )}
       {campo("direccion", "Dirección", {
         maxLength: 200,
         placeholder: "ej: Calle 10 # 20-30",
-        ayuda: "Dirección del local, sin el municipio",
+        ayuda: `Dirección del local, ${etiquetasUbicacion(valores.pais).sinCiudad}`,
         autoComplete: "street-address",
         textContentType: "fullStreetAddress",
       })}

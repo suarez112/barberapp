@@ -17,12 +17,12 @@ type Props = {
   partir?: boolean;
 };
 
-// Enlace de contacto del panel (solo web): abre el correo (mailto:) o WhatsApp (wa.me, con +57
-// si el número no trae indicativo) en una pestaña nueva. Área de 44 px de alto.
+// Enlace de contacto del panel (solo web): abre el correo (mailto:) o WhatsApp (wa.me; sin
+// enlace del backend y sin indicativo se usa +57, la plataforma) en una pestaña nueva. Área de 44 px de alto.
 export default function EnlaceContacto({ tipo, valor, nombre, href: hrefListo, partir = false }: Props) {
   const { colors } = useAppTheme();
   const limpio = valor?.trim() ?? "";
-  const numero = tipo === "whatsapp" ? numeroParaWhatsApp(limpio) : null;
+  const numero = tipo === "whatsapp" ? numeroParaWhatsApp(limpio, null, "57") : null;
   const href = hrefListo?.trim()
     ? hrefListo.trim()
     : tipo === "correo" ? (limpio ? `mailto:${limpio}` : null) : numero ? `https://wa.me/${numero}` : null;

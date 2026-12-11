@@ -35,6 +35,10 @@ export interface Empresa {
   horario?: DiaHorario[];
   // false si la suscripción del negocio venció (vista pública de /empresas/validar)
   recibiendoReservas?: boolean;
+  // Zona horaria IANA del negocio, ej. "America/Caracas" (/empresas/validar y /empresas/actual)
+  zonaHoraria?: string;
+  // País ISO de 2 letras (/empresas/validar y /empresas/actual); sin él, utils/paisNegocio.ts usa la zona
+  pais?: string;
 }
 
 // Horario de un día del negocio. Cerrado: apertura y cierre null.

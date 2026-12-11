@@ -5,7 +5,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import SelectorDias from "@/components/ui/SelectorDias";
 import { COLORES } from "@/theme/paleta";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { crearDia, hoyColombiaISO, sumarDias, textoRango } from "@/utils/fechas";
+import { crearDia, sumarDias, textoRango } from "@/utils/fechas";
+import { hoyEn } from "@/utils/zonaHoraria";
+import { useNegocio } from "@/features/negocio/NegocioProvider";
 import { formatearPesos } from "@/utils/formato";
 import { Comparar, PeriodoResumen, ProfesionalResumen } from "./api";
 import EstadisticasCartera from "./EstadisticasCartera";
@@ -18,6 +20,7 @@ import ProyeccionCartera from "./ProyeccionCartera";
 import ReportesAvanzados from "./ReportesAvanzados";
 import ReportesCartera from "./ReportesCartera";
 import { periodoVisible } from "./periodoVisible";
+import { RangoElegido, rangoLibre } from "./rangoLibre";
 import { useFechaRegistro } from "./useFechaRegistro";
 import { useReportesAvanzados } from "./useReportesAvanzados";
 import { useReportesCartera } from "./useReportesCartera";
@@ -49,12 +52,14 @@ const UNIDAD: Record<Exclude<PeriodoResumen, "rango">, { anterior: string; sigui
 // Tablero de la cartera del administrador: totales del período, citas por
 // profesional (de mayor a menor) y el detalle del profesional que se toque.
 export default function TableroCartera({ token }: { token: string }) {
+  // Las fechas se cuentan en la zona del negocio
+  const zona = useNegocio().empresa?.zonaHoraria;
   const { colors } = useAppTheme();
   const { setCitas } = useAgenda();
   const [periodo, setPeriodo] = useState<PeriodoResumen>("hoy");
-  // Rango: por defecto, del primer día del mes hasta hoy
-  const [desde, setDesde] = useState(() => `${hoyColombiaISO().slice(0, 8)}01`);
-  const [hasta, setHasta] = useState(hoyColombiaISO);
+  // Rango: null hasta que la persona elige fechas (entonces va del primer día del mes a hoy,
+  // calculado con la zona del negocio en cada render, para no congelar el respaldo de Bogotá)
+  const [rangoElegido, setRangoElegido] = useState<RangoElegido | null>(null);
   const [elegidoId, setElegidoId] = useState<string | null>(null);
   // Hoy, Semana y Mes: cuántos días, semanas o meses hacia atrás (0 = el actual)
   const [atras, setAtras] = useState(0);
@@ -63,7 +68,8 @@ export default function TableroCartera({ token }: { token: string }) {
   const { cargada, incluida } = useFunciones();
   const puedeComparar = incluida("comparar_periodos");
   const registro = useFechaRegistro(token);
-  const hoy = hoyColombiaISO();
+  const hoy = hoyEn(zona);
+  const { desde, hasta } = rangoLibre(rangoElegido, hoy);
 
   // Rango libre: entre el registro del negocio y hoy (el backend no acepta más)
   const minimo = registro ?? undefined;
@@ -112,9 +118,9 @@ export default function TableroCartera({ token }: { token: string }) {
   };
 
   const cambiarDesde = (fecha: string) => {
-    setDesde(fecha);
     // "hasta" nunca queda antes de "desde" ni a más de un año
-    if (hasta < fecha || hasta > sumarDias(fecha, MAX_DIAS_RANGO)) setHasta(fecha);
+    const hastaNuevo = hasta < fecha || hasta > sumarDias(fecha, MAX_DIAS_RANGO) ? fecha : hasta;
+    setRangoElegido({ desde: fecha, hasta: hastaNuevo });
   };
 
   // Barras: de más a menos citas; a igual número, el que más vendió
@@ -258,7 +264,7 @@ export default function TableroCartera({ token }: { token: string }) {
             // Al cambiar "desde" el selector vuelve a abrir en el mes de "hasta"
             key={desdeRango}
             seleccionado={crearDia(hastaRango)}
-            onSeleccionar={(d) => setHasta(d.fechaFull)}
+            onSeleccionar={(d) => setRangoElegido({ desde, hasta: d.fechaFull })}
             desde={desdeRango}
             hasta={maxHasta}
           />

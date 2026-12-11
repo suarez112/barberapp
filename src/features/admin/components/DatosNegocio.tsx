@@ -10,6 +10,8 @@ import { useAppTheme } from "@/theme/ThemeProvider";
 import { confirmar } from "@/utils/dialogos";
 import { horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
 import { telefonoMostrado } from "@/utils/telefonos";
+import { campoErrorUbicacion, etiquetasUbicacion, paisDeNegocio } from "@/utils/paisNegocio";
+import type { ApiError } from "@/services/api/http";
 import { ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CambiosEmpresa, DatosEmpresa, PerfilEmpresa } from "../../cuenta/api";
@@ -26,7 +28,8 @@ import {
 
 type Props = {
   perfil: PerfilEmpresa;
-  onGuardar: (cambios: CambiosEmpresa) => Promise<boolean>;
+  // alErrorDeCampo: muestra un 400 debajo de su campo (devuelve true) en lugar del aviso
+  onGuardar: (cambios: CambiosEmpresa, alErrorDeCampo?: (error: ApiError) => boolean) => Promise<boolean>;
 };
 
 const DIAS_LARGOS = [
@@ -101,7 +104,8 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
   const [edicion, setEdicion] = useState<ValoresEmpresa | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [errores, setErrores] = useState<Errores<CampoEmpresa>>({});
-  const whatsapp = useTelefono();
+  // Sin número guardado, la bandera arranca en el país del negocio
+  const whatsapp = useTelefono(paisDeNegocio(perfil));
   const [anticipacion, setAnticipacion] = useState(
     perfil.anticipacionCancelacionHoras,
   );
@@ -156,7 +160,14 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
       if (!ok) return;
     }
     setGuardando(true);
-    const ok = await onGuardar(cambios);
+    // Estado o municipio fuera de la lista oficial: el mensaje va debajo de su campo
+    const ok = await onGuardar(cambios, (error) => {
+      const campo = campoErrorUbicacion(error.message);
+      if (!campo) return false;
+      setErrores({ [campo]: error.message });
+      foco.enfocarPrimero();
+      return true;
+    });
     setGuardando(false);
     if (ok) editar(null);
   };
@@ -217,13 +228,14 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
     );
   }
 
+  const etiquetas = etiquetasUbicacion(paisDeNegocio(perfil));
   const filas: ([string, string] | null)[] = [
     ["Nombre", perfil.nombre],
     ["Categoría", perfil.categoria],
     ["Administra", perfil.nombreAdministradora],
     ["Empleados", String(perfil.numeroEmpleados)],
-    ["Departamento", perfil.departamento ?? "Sin elegir"],
-    ["Municipio", perfil.ciudad],
+    [etiquetas.region, perfil.departamento ?? "Sin elegir"],
+    [etiquetas.ciudad, perfil.ciudad],
     ["Dirección", perfil.direccion],
     // Sin la fila si el servidor no envió el dato: "Sin configurar" sería engañoso
     perfil.whatsappContacto === undefined
@@ -273,8 +285,7 @@ export default function DatosNegocio({ perfil, onGuardar }: Props) {
         )}
         {!perfil.departamento ? (
           <Text style={[styles.nota, { color: colors.primaryText }]}>
-            Completa el departamento y el municipio de tu negocio en
-            &quot;Editar datos&quot;.
+            Completa {etiquetas.ambas} de tu negocio en &quot;Editar datos&quot;.
           </Text>
         ) : null}
         <Boton
