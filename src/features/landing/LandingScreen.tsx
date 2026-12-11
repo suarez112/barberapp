@@ -32,7 +32,8 @@ import SeccionPlanes from "./SeccionPlanes";
 // El <main> recibe el foco solo por código (tabIndex -1): no lleva contorno
 const SIN_CONTORNO = { outlineStyle: "none" } as unknown as ViewStyle;
 
-const logo = require("../../../assets/logo-app.webp");
+// 112×112 px (el logo se ve a 32–36 px, 2x/3x): el original de 640 px pesa 10 veces más
+const logo = require("../../../assets/logo-landing.webp");
 
 type IdSeccion = "funciones" | "negocios" | "planes" | "preguntas";
 
@@ -220,7 +221,13 @@ export default function LandingScreen() {
               onBlur={logoFoco.alDesenfocar}
               style={[{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, borderRadius: 8 }, anilloFoco(logoFoco.visible, C.foco)]}
             >
-              <Image source={logo} accessibilityLabel="" style={{ width: movil ? 32 : 36, height: movil ? 32 : 36, borderRadius: 10 }} />
+              <Image
+                source={logo}
+                accessibilityLabel=""
+                loading="eager"
+                priority="high"
+                style={{ width: movil ? 32 : 36, height: movil ? 32 : 36, borderRadius: 10 }}
+              />
               {sinNombre ? null : (
                 <T style={{ fontSize: movil ? 15 : 20, fontWeight: "800", letterSpacing: movil ? 0 : 0.5 }}>AGENDALITY</T>
               )}
