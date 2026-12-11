@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { describirError } from "@/services/api/errores";
 import { usaListaOficial } from "@/utils/paisNegocio";
 import { Departamento, listarUbicaciones } from "../api";
+import { errorVisible } from "./errorUbicaciones";
 
 // La lista casi nunca cambia: se pide una sola vez por país mientras la app está abierta
 const enCache = new Map<string, Departamento[]>();
@@ -45,7 +46,7 @@ export function useUbicaciones(pais: string) {
     : (enCache.get(pais) ?? (cargada?.pais === pais ? cargada.lista : null));
   return {
     departamentos,
-    error: conLista && error?.pais === pais ? error.mensaje : null,
+    error: errorVisible(conLista, departamentos !== null, error, pais),
     reintentar,
   };
 }
