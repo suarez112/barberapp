@@ -1,13 +1,6 @@
 import ContenedorWeb from "@/components/layout/ContenedorWeb";
 import AppProviders from "@/providers/AppProviders";
 import { useMetaPagina } from "@/features/seo/useMetaPagina";
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-  useFonts,
-} from "@expo-google-fonts/plus-jakarta-sans";
 import { Stack, useGlobalSearchParams, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
@@ -18,12 +11,6 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function RootLayout() {
   const ruta = usePathname();
   const { codigo } = useGlobalSearchParams<{ codigo?: string }>();
-  const [fuentesCargadas, errorFuentes] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
 
   useEffect(() => {
     if (Platform.OS === "web" && typeof document !== "undefined") {
@@ -34,15 +21,11 @@ export default function RootLayout() {
   // Título, descripción, dirección oficial y vista previa de cada ruta (solo web)
   useMetaPagina(ruta, typeof codigo === "string" ? codigo : null);
 
+  // Ninguna pantalla usa la familia PlusJakartaSans_* (el texto sale con la fuente del sistema), así que
+  // no se descargan sus 4 TTF (~380 KB) ni se bloquea el primer dibujo esperándolas.
   useEffect(() => {
-    if (fuentesCargadas || errorFuentes) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [fuentesCargadas, errorFuentes]);
-
-  if (!fuentesCargadas && !errorFuentes) {
-    return null;
-  }
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   return (
     <AppProviders>
