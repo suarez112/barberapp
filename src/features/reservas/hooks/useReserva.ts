@@ -17,7 +17,7 @@ import {
   sumarDias,
 } from "@/utils/fechas";
 import { hoyEn } from "@/utils/zonaHoraria";
-import { fechaDeReserva } from "../diaReserva";
+import { fechaDeReserva, horaDelDia } from "../diaReserva";
 import { paisDeNegocio } from "@/utils/paisNegocio";
 import { indicativoDe, paisTelefono } from "@/utils/telefonos";
 import { DatosConfirmacion } from "../components/ConfirmacionCita";
@@ -69,7 +69,10 @@ export function useReserva() {
   // null hasta que la persona elige un día: así sigue la zona del negocio cuando llega
   const [diaElegido, setDiaElegido] = useState<Dia | null>(null);
   const dia = diaElegido ?? crearDia(fechaDeReserva(null, primerDia));
-  const [hora, setHora] = useState("");
+  // La hora queda ligada al día en que se eligió: si el día cambia solo, deja de valer
+  const [horaElegida, setHoraElegida] = useState<{ fecha: string; hora: string } | null>(null);
+  const hora = horaDelDia(horaElegida, dia.fechaFull);
+  const setHora = (h: string) => setHoraElegida(h ? { fecha: dia.fechaFull, hora: h } : null);
   const [nombre, setNombre] = useState("");
   const tel = useTelefono(paisNegocio);
   // La casilla de autorización empieza sin marcar
