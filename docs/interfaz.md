@@ -5,6 +5,7 @@
 **Todo color vive en `theme/paleta.ts`** (`crearPaleta` por tema + `COLORES` para rellenos fijos; grupos propios: `crearColoresLanding` (página principal web, sigue al tema claro/oscuro con `useColoresLanding`), `COLORES_LANDING` (franja oscura de las pantallas de entrada), `COLORES_BLOQUEOS`, `COLORES_INICIO`, `COLORES_GRAFICOS`).
 
 - Fondo de todo modal y de una foto que se está subiendo: `COLORES.velo` (una sola opacidad en toda la app).
+- Web, antes de que cargue la app: `public/index.html` (`<style id="fondo-inicial">`) pinta `html`/`body` con el `bg` oscuro (`#0F172A`) cuando el navegador pide tema oscuro (`prefers-color-scheme: dark`, la misma regla de `ThemeProvider` en la web, donde la preferencia no se guarda). Sin eso se ve un destello blanco. En claro queda el fondo por defecto. Si cambia el `bg` oscuro en `paleta.ts`, cámbialo también ahí.
 
 - Tema claro: fondo claro, tarjetas blancas, texto/títulos/enlaces en negro o gris oscuro (`primaryText` es oscuro ahí); el amarillo del negocio solo es fondo (botones, pestaña activa = `seleccionBg`/`seleccionTexto`, elementos seleccionados = `cardSelectedBg`) con texto negro.
 - Colores de estado, iguales en todas partes: rojo `COLORES.rojo` (bloqueado, error, cancelado, vencido), verde `verde` (activo, completado), naranja `naranja` (aviso), azul `azul` (info y cita pendiente: etiqueta, punto del resumen y chip "Pendientes", en ambos temas), gris `neutro` (inactivo). Como texto: `peligroTexto`/`exitoTexto`/`avisoTexto`/`infoTexto`.

@@ -40,6 +40,17 @@
         flex: 1;
       }
     </style>
+    <!-- Fondo antes de que cargue la app: evita el destello blanco en tema oscuro.
+         Misma regla que ThemeProvider en la web (oscuro si el sistema pide oscuro) y mismo color que paleta.ts (bg oscuro #0F172A).
+         En tema claro no cambia nada: queda el fondo de siempre. -->
+    <style id="fondo-inicial">
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background-color: #0f172a;
+        }
+      }
+    </style>
   </head>
 
   <body>
