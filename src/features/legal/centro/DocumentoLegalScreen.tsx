@@ -82,7 +82,7 @@ export default function DocumentoLegalScreen({ tipo }: { tipo: TipoDocumento }) 
   );
 
   return (
-    <PaginaLegal tituloPestana={documento?.titulo ?? entrada.nombre} activa={tipo} scrollRef={scroll}>
+    <PaginaLegal activa={tipo} scrollRef={scroll}>
       <Link href="/legales" dismissTo asChild>
         <Tocable
           accessibilityRole="link"

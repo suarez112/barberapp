@@ -46,6 +46,14 @@ El despliegue automático está **apagado** (`autoDeployTrigger: "off"` en `rend
 - Abre `https://agendality.com/cliente`, `https://agendality.com/login` y el código de un negocio (`https://agendality.com/CODIGO`) y **recarga la página** (F5): no debe salir error 404.
 - Inicia sesión: si funciona, la web está hablando con `https://api.agendality.com`.
 
+## Buscadores y vista previa al compartir
+
+- `public/robots.txt` y `public/sitemap.xml` se copian tal cual a la raíz de `dist`. Render sirve primero los archivos que existen, así que la regla que manda todo a `index.html` no los tapa.
+- El sitemap lista solo las rutas públicas. Si agregas una, súmala también en `src/features/seo/paginas.ts`.
+- El título, la descripción, la dirección oficial (canonical) y el `noindex` de cada ruta salen de `src/features/seo/paginas.ts`; el layout raíz los aplica al navegar (solo web).
+- Como la web es de una sola página, quien no ejecuta JavaScript (WhatsApp, Facebook) ve siempre las etiquetas de `public/index.html`, que son las de la página principal. Para eso está también el contenido de `<noscript>`.
+- Para revisar tras desplegar: `curl -I https://agendality.com/robots.txt` y `curl -I https://agendality.com/sitemap.xml` deben responder `200` con `text/plain` y un tipo XML. Si responden `text/html`, Render está devolviendo `index.html`.
+
 ## Desplegar a mano y revertir
 
 **Desplegar**

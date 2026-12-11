@@ -13,7 +13,7 @@ export default function CentroLegalScreen() {
   const menuLateral = useMenuLateral();
 
   return (
-    <PaginaLegal tituloPestana="Centro Legal" activa={null}>
+    <PaginaLegal activa={null}>
       <Text accessibilityRole="header" style={[styles.titulo, { color: colors.primaryText }]}>
         CENTRO LEGAL
       </Text>
