@@ -1,22 +1,24 @@
 # Agendality
 
-> Agendality es un software de citas y gestión para negocios de cualquier tipo que trabajen con citas.
+> Agendality es un software web de citas y gestión para negocios de servicios que trabajan con citas, como barberías, peluquerías, salones de belleza, spas y centros de estética, entre otros.
 
 ## Qué hace
 
 - Reservas en línea 24/7: los clientes reservan desde el enlace propio o el código QR del negocio, en el navegador y sin descargar nada.
-- Agenda y horarios individuales por empleado; el negocio autoriza cambios y bloquea turnos.
+- Agenda y horarios individuales por profesional, con bloqueo de turnos.
 - Balance diario, semanal y mensual, con comisiones de empleados calculadas automáticamente.
-- Reportes para planear el negocio, con exportación a Excel o PDF.
-- Notificaciones de citas nuevas, cambios y cancelaciones en el panel del negocio (no se envían recordatorios automáticos).
-- Es una web: funciona en el navegador del celular y del computador, y no hay app móvil.
+- Reportes para planear el negocio, con exportación a Excel y PDF.
+- Notificaciones de citas nuevas, cambios y cancelaciones en el panel del negocio, y recordatorios automáticos de cita (24 horas y 2 horas antes) para los clientes que tienen cuenta.
+- Es una web: funciona en el navegador del celular y del computador.
 
 Prueba gratis de 15 días, sin tarjeta y sin contratos. Los precios están en https://agendality.com/#planes.
+
+Contacto: soporte@agendality.com
 
 ## Enlaces
 
 - [Inicio](https://agendality.com/)
-- [Registro](https://agendality.com/registro)
+- [Registro de negocios](https://agendality.com/registro)
 - [Precios](https://agendality.com/#planes)
 - [Centro legal](https://agendality.com/legales)
 - [Términos y condiciones](https://agendality.com/legales/terminos)
