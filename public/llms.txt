@@ -1,0 +1,25 @@
+# Agendality
+
+> Agendality es un software de citas y gestión para negocios de cualquier tipo que trabajen con citas.
+
+## Qué hace
+
+- Reservas en línea 24/7: los clientes reservan desde el enlace propio o el código QR del negocio, en el navegador y sin descargar nada.
+- Agenda y horarios individuales por empleado; el negocio autoriza cambios y bloquea turnos.
+- Balance diario, semanal y mensual, con comisiones de empleados calculadas automáticamente.
+- Reportes para planear el negocio, con exportación a Excel o PDF.
+- Notificaciones de citas nuevas, cambios y cancelaciones en el panel del negocio (no se envían recordatorios automáticos).
+- Es una web: funciona en el navegador del celular y del computador, y no hay app móvil.
+
+Prueba gratis de 15 días, sin tarjeta y sin contratos. Los precios están en https://agendality.com/#planes.
+
+## Enlaces
+
+- [Inicio](https://agendality.com/)
+- [Registro](https://agendality.com/registro)
+- [Precios](https://agendality.com/#planes)
+- [Centro legal](https://agendality.com/legales)
+- [Términos y condiciones](https://agendality.com/legales/terminos)
+- [Aviso de privacidad](https://agendality.com/legales/aviso-privacidad)
+- [Política de tratamiento de datos](https://agendality.com/legales/politica-de-datos)
+- [PQRS](https://agendality.com/pqrs)
