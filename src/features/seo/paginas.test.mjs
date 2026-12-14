@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { metaDeRuta, RUTAS_SITEMAP, SITIO } from "./paginas.ts";
+import { jsonLdDeRuta, metaDeRuta, RUTAS_SITEMAP, SITIO } from "./paginas.ts";
 
 const ALIAS = {
   "/terminos": "/legales/terminos",
@@ -69,4 +69,33 @@ test("el código solo cambia /cliente", () => {
   assert.equal(metaDeRuta("/acerca-de").canonica, `${SITIO}/acerca-de`);
   assert.deepEqual(metaDeRuta("/registro", "INFINITY"), metaDeRuta("/registro"));
   assert.equal(metaDeRuta("/INFINITY"), null);
+});
+
+test("JSON-LD de inicio: JSON válido con los campos esperados", () => {
+  const d = JSON.parse(jsonLdDeRuta("/"));
+  assert.equal(d["@context"], "https://schema.org");
+  assert.equal(d["@type"], "SoftwareApplication");
+  assert.equal(d.name, "Agendality");
+  assert.equal(d.url, `${SITIO}/`);
+  assert.equal(d.description, metaDeRuta("/").descripcion);
+  assert.equal(d.applicationCategory, "BusinessApplication");
+  assert.equal(d.operatingSystem, "Web");
+  assert.equal(d.inLanguage, "es");
+  for (const campo of ["publisher", "creator"]) {
+    assert.deepEqual(d[campo], { "@type": "Organization", name: "Agendality", url: `${SITIO}/` });
+  }
+});
+
+test("JSON-LD no incluye precios, valoraciones ni reseñas", () => {
+  const texto = jsonLdDeRuta("/");
+  for (const prohibido of ["offers", "price", "aggregateRating", "review"]) {
+    assert.ok(!texto.includes(prohibido), prohibido);
+  }
+});
+
+test("JSON-LD solo se genera para la página de inicio", () => {
+  assert.ok(jsonLdDeRuta("/"));
+  for (const ruta of [...PRIVADAS, "/registro", "/legales", "/pqrs", "/cliente", "/INFINITY"]) {
+    assert.equal(jsonLdDeRuta(ruta), null, ruta);
+  }
 });

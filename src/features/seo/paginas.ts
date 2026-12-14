@@ -112,3 +112,22 @@ export function metaDeRuta(ruta: string, codigo?: string | null): MetaPagina | n
 
 // Rutas del sitemap (debe coincidir con public/sitemap.xml)
 export const RUTAS_SITEMAP = Object.keys(PUBLICAS);
+
+// Datos estructurados (JSON-LD) de la página de inicio. Solo datos estables: sin precios,
+// valoraciones ni reseñas. Solo se generan para "/" (nunca para rutas privadas).
+export function jsonLdDeRuta(ruta: string): string | null {
+  if (normalizar(ruta) !== "/") return null;
+  const organizacion = { "@type": "Organization", name: "Agendality", url: `${SITIO}/` };
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Agendality",
+    url: `${SITIO}/`,
+    description: DESCRIPCION_GENERAL,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    inLanguage: "es",
+    publisher: organizacion,
+    creator: organizacion,
+  });
+}
