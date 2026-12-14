@@ -1,8 +1,7 @@
 import { confirmar } from "@/utils/dialogos";
-import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { BackHandler } from "react-native";
 import { useCerrarSesion } from "../sesion/useCerrarSesion";
+import { useAtrasDelPanel } from "./useAtrasDelPanel";
 
 // "Cerrar sesión" con confirmación
 export function useConfirmarCerrarSesion() {
@@ -19,20 +18,25 @@ export function useConfirmarCerrarSesion() {
   }, [cerrarSesion]);
 }
 
-// Además, el botón atrás de Android no saca del panel con la sesión abierta:
-// pide cerrarla.
-export function useSalirDelPanel() {
+type Pestanas = {
+  // ¿Está en la pestaña inicial? y cómo volver a ella
+  enInicial: boolean;
+  irAInicial: () => void;
+};
+
+const NADA = () => {};
+
+// Además, el botón atrás no saca del panel con la sesión abierta: desde otra pestaña
+// vuelve a la inicial y en la inicial pide cerrar la sesión. Con `pestanas` (paneles
+// /panel y /admin) funciona en Android y en el navegador; sin ellas (Mis negocios del
+// cliente), solo en Android, como siempre.
+export function useSalirDelPanel(pestanas?: Pestanas) {
   const salir = useConfirmarCerrarSesion();
-
-  useFocusEffect(
-    useCallback(() => {
-      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-        salir();
-        return true;
-      });
-      return () => sub.remove();
-    }, [salir]),
-  );
-
+  useAtrasDelPanel({
+    enInicial: pestanas?.enInicial ?? true,
+    irAInicial: pestanas?.irAInicial ?? NADA,
+    preguntarSalir: salir,
+    soloAndroid: !pestanas,
+  });
   return salir;
 }
