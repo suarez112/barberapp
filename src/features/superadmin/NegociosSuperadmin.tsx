@@ -23,14 +23,17 @@ const ESPERA_BUSQUEDA_MS = 400;
 type Filtro = FiltroEstado | "todos";
 
 // Negocios: tabla con búsqueda y filtros; al tocar uno se abre su detalle
-type Props = { idInicial?: string | null; estadoInicial?: FiltroEstado | null };
+type Props = {
+  // Negocio con el detalle abierto (lo guarda el panel: el botón atrás lo cierra)
+  abierto: string | null;
+  onAbrir: (id: string | null) => void;
+  // La lista ya filtrada (viene del Inicio)
+  estadoInicial?: FiltroEstado | null;
+};
 
-export default function NegociosSuperadmin({ idInicial = null, estadoInicial = null }: Props) {
-  // idInicial: abre directo el detalle de un negocio; estadoInicial: la lista ya filtrada (ambos vienen del Inicio)
-  const [abierto, setAbierto] = useState<string | null>(idInicial);
-
-  if (abierto) return <DetalleNegocio id={abierto} onVolver={() => setAbierto(null)} />;
-  return <ListaNegocios onAbrir={setAbierto} estadoInicial={estadoInicial} />;
+export default function NegociosSuperadmin({ abierto, onAbrir, estadoInicial = null }: Props) {
+  if (abierto) return <DetalleNegocio id={abierto} onVolver={() => onAbrir(null)} />;
+  return <ListaNegocios onAbrir={onAbrir} estadoInicial={estadoInicial} />;
 }
 
 function ListaNegocios({ onAbrir, estadoInicial }: { onAbrir: (id: string) => void; estadoInicial: FiltroEstado | null }) {
