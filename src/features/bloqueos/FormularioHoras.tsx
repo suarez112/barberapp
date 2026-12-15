@@ -1,21 +1,29 @@
 import BotonesFormulario from "@/components/ui/BotonesFormulario";
 import Desplegable from "@/components/ui/Desplegable";
+import Tocable from "@/components/ui/Tocable";
 import VentanaFormulario from "@/components/ui/VentanaFormulario";
 import { minutosAHora } from "@/utils/disponibilidad";
-import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import {
+  alternarDia,
+  Atajo,
+  clavesDeAtajo,
+  DiaElegible,
+  ErroresHoras,
+  rangoComun,
+  ResultadoDia,
+  resumirResultados,
+  validarHoras,
+} from "./variosDias";
 
-// Las horas van de 5 en 5 minutos, contadas desde la apertura del día
-const PASO_RANGO = 5;
+// Las horas van de 5 en 5 minutos, contadas desde el inicio de las horas en común de los días elegidos
+const PASO = 5;
 
-// Un día que se puede elegir: una fecha ("Solo ese día") o un día de la semana ("Cada semana"),
-// con su horario de atención en minutos desde la medianoche
-export type DiaHoras = {
-  clave: string;
-  etiqueta: string;
-  horario: { ini: number; fin: number };
-};
+// Un día que se puede elegir (solo días abiertos): una fecha ("Solo ese día") o un día de la semana
+// ("Cada semana"). etiqueta: el nombre completo (resumen y lector de pantalla); corta: la del botón
+export type DiaHoras = DiaElegible & { etiqueta: string; corta: string };
 
 type Props = {
   visible: boolean;
@@ -23,64 +31,80 @@ type Props = {
   descripcion: string;
   dias: DiaHoras[];
   onCerrar: () => void;
-  // true si se guardó (el error ya lo mostró quien guarda, con el mensaje del servidor)
-  onGuardar: (clave: string, desde: number, hasta: number) => Promise<boolean>;
+  // Bloquea los días uno tras otro y dice cómo le fue a cada uno
+  onGuardar: (claves: string[], desde: number, hasta: number) => Promise<ResultadoDia[]>;
 };
 
-// Opciones de hora de 5 en 5 desde la apertura; conCierre agrega el cierre aunque no caiga en el paso
+// Opciones de hora de 5 en 5 desde "desde"; conCierre agrega "hasta" aunque no caiga en el paso
 const horas = (desde: number, hasta: number, conCierre = false) => {
   const lista: number[] = [];
-  for (let m = desde; m <= hasta; m += PASO_RANGO) lista.push(m);
+  for (let m = desde; m <= hasta; m += PASO) lista.push(m);
   if (conCierre && lista[lista.length - 1] !== hasta) lista.push(hasta);
   return lista.map((m) => ({ valor: m, etiqueta: minutosAHora(m) }));
 };
 
-// "Bloquear horas": un bloqueo con horas exactas (no tiene que seguir las casillas de la tabla)
+const ATAJOS: { id: Atajo; texto: string }[] = [
+  { id: "todos", texto: "Todos los días" },
+  { id: "lunAVie", texto: "Lun a Vie" },
+];
+
+// "Bloquear horas": las mismas horas exactas en uno o varios días (no tienen que seguir las
+// casillas de la tabla)
 export default function FormularioHoras({ visible, descripcion, dias, onCerrar, onGuardar }: Props) {
   const { colors } = useAppTheme();
-  const [clave, setClave] = useState<string | null>(null);
+  const [elegidos, setElegidos] = useState<string[]>([]);
   const [desde, setDesde] = useState<number | null>(null);
   const [hasta, setHasta] = useState<number | null>(null);
-  const [errores, setErrores] = useState<{ dia?: string; desde?: string; hasta?: string }>({});
+  const [errores, setErrores] = useState<ErroresHoras>({});
   const [guardando, setGuardando] = useState(false);
+  const [resumen, setResumen] = useState<ReturnType<typeof resumirResultados> | null>(null);
+  // Evita un segundo envío por dos toques seguidos, antes de que se vea "guardando"
+  const enviando = useRef(false);
 
-  const dia = dias.find((d) => d.clave === clave) ?? null;
+  const elegidosDias = dias.filter((d) => elegidos.includes(d.clave));
+  const rango = rangoComun(elegidosDias.map((d) => d.horario));
 
   const cerrar = () => {
-    setClave(null);
+    setElegidos([]);
     setDesde(null);
     setHasta(null);
     setErrores({});
+    setResumen(null);
     onCerrar();
   };
 
-  const elegirDia = (c: string) => {
-    setClave(c);
-    // Las horas elegidas quedan si caben en el horario del nuevo día
-    const h = dias.find((d) => d.clave === c)?.horario;
-    if (h && desde !== null && (desde < h.ini || desde >= h.fin)) setDesde(null);
-    if (h && hasta !== null && (hasta <= h.ini || hasta > h.fin)) setHasta(null);
+  // Las horas elegidas quedan si caben en las horas en común de los nuevos días
+  const cambiarDias = (claves: string[]) => {
+    setElegidos(claves);
+    const r = rangoComun(dias.filter((d) => claves.includes(d.clave)).map((d) => d.horario));
+    if (desde !== null && (!r?.valido || desde < r.ini || desde >= r.fin)) setDesde(null);
+    if (hasta !== null && (!r?.valido || hasta <= r.ini || hasta > r.fin)) setHasta(null);
     setErrores({});
   };
 
   const guardar = async () => {
-    const e: typeof errores = {};
-    if (!dia) e.dia = "Elige el día.";
-    if (desde === null) e.desde = "Elige desde qué hora.";
-    if (hasta === null) e.hasta = "Elige hasta qué hora.";
-    else if (desde !== null && hasta <= desde) e.hasta = "«Hasta» debe ser después de «Desde».";
-    if (dia && desde !== null && hasta !== null && !e.hasta) {
-      const { ini, fin } = dia.horario;
-      if (desde < ini || hasta > fin)
-        e.hasta = `Debe estar dentro del horario: abre de ${minutosAHora(ini)} a ${minutosAHora(fin)}.`;
-    }
+    if (enviando.current) return;
+    const e = validarHoras(rango, desde, hasta, minutosAHora);
     setErrores(e);
-    if (Object.keys(e).length || !dia || desde === null || hasta === null) return;
+    if (Object.keys(e).length || desde === null || hasta === null) return;
+    enviando.current = true;
     setGuardando(true);
-    const ok = await onGuardar(dia.clave, desde, hasta);
+    setResumen(null);
+    const resultados = await onGuardar(elegidos, desde, hasta);
+    enviando.current = false;
     setGuardando(false);
-    if (ok) cerrar();
+    const r = resumirResultados(resultados);
+    if (r.todoBien) {
+      cerrar();
+      return;
+    }
+    // Los que ya se bloquearon no se deshacen: quedan elegidos solo los que fallaron, para que
+    // volver a tocar BLOQUEAR no los repita
+    setElegidos(resultados.filter((x) => !x.ok).map((x) => x.clave));
+    setResumen(r);
   };
+
+  const libres = !rango?.valido;
 
   return (
     <VentanaFormulario
@@ -90,22 +114,80 @@ export default function FormularioHoras({ visible, descripcion, dias, onCerrar, 
       onCerrar={cerrar}
       ocupado={guardando}
     >
-      <Desplegable
-        etiqueta="Día"
-        ayuda="Elige el día que quieres bloquear"
-        placeholder={dias.length ? "Elige el día" : "No hay días abiertos para bloquear en esta semana"}
-        opciones={dias.map((d) => ({ valor: d.clave, etiqueta: d.etiqueta }))}
-        valor={clave}
-        onCambiar={elegirDia}
-        error={errores.dia}
-        obligatorio
-        deshabilitado={guardando}
-      />
+      <Text style={[s.etiqueta, { color: colors.textPrimary }]}>Días</Text>
+      {dias.length ? (
+        <>
+          <View style={s.fila}>
+            {ATAJOS.map((a) => {
+              const claves = clavesDeAtajo(dias, a.id);
+              if (!claves.length) return null;
+              return (
+                <Tocable
+                  key={a.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={a.texto}
+                  accessibilityHint={`Elige ${a.id === "todos" ? "todos los días abiertos" : "los días abiertos de lunes a viernes"}`}
+                  accessibilityState={{ disabled: guardando }}
+                  disabled={guardando}
+                  onPress={() => cambiarDias(claves)}
+                  style={[s.chip, { backgroundColor: colors.cardBg, borderColor: colors.inputBorder }]}
+                >
+                  <Text style={[s.textoChip, { color: colors.textSecondary }]}>{a.texto}</Text>
+                </Tocable>
+              );
+            })}
+          </View>
+          <View style={s.fila}>
+            {dias.map((d) => {
+              const activo = elegidos.includes(d.clave);
+              return (
+                <Tocable
+                  key={d.clave}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: activo, disabled: guardando }}
+                  aria-checked={activo}
+                  accessibilityLabel={d.etiqueta}
+                  accessibilityHint={activo ? "Quita este día" : "Agrega este día"}
+                  disabled={guardando}
+                  onPress={() => cambiarDias(alternarDia(dias, elegidos, d.clave))}
+                  style={[
+                    s.chip,
+                    activo
+                      ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                      : { backgroundColor: colors.cardBg, borderColor: colors.inputBorder },
+                  ]}
+                >
+                  <Text style={[s.textoChip, { color: activo ? colors.onPrimary : colors.textSecondary }]}>
+                    {d.corta}
+                  </Text>
+                </Tocable>
+              );
+            })}
+          </View>
+        </>
+      ) : (
+        <Text style={[s.nota, { color: colors.textSecondary }]}>
+          No hay días abiertos para bloquear en esta semana.
+        </Text>
+      )}
+      {errores.dias ? (
+        <Text style={[s.nota, { color: colors.peligroTexto }]}>{errores.dias}</Text>
+      ) : rango && !rango.valido ? (
+        <Text style={[s.nota, { color: colors.peligroTexto }]}>
+          Los días elegidos no tienen horas en común. Quita alguno.
+        </Text>
+      ) : rango?.distintos ? (
+        <Text style={[s.nota, { color: colors.textSecondary }]}>
+          Los horarios son distintos: solo las horas en común, de {minutosAHora(rango.ini)} a{" "}
+          {minutosAHora(rango.fin)}.
+        </Text>
+      ) : null}
+
       <Desplegable
         etiqueta="Desde"
         ayuda="Elige la hora en que empieza el bloqueo"
-        placeholder={dia ? "Elige la hora" : "Primero elige el día"}
-        opciones={dia ? horas(dia.horario.ini, dia.horario.fin - 1) : []}
+        placeholder={elegidos.length ? "Elige la hora" : "Primero elige los días"}
+        opciones={rango?.valido ? horas(rango.ini, rango.fin - 1) : []}
         valor={desde}
         onCambiar={(v) => {
           setDesde(v);
@@ -113,13 +195,13 @@ export default function FormularioHoras({ visible, descripcion, dias, onCerrar, 
         }}
         error={errores.desde}
         obligatorio
-        deshabilitado={!dia || guardando}
+        deshabilitado={libres || guardando}
       />
       <Desplegable
         etiqueta="Hasta"
         ayuda="Elige la hora en que termina el bloqueo"
-        placeholder={dia ? "Elige la hora" : "Primero elige el día"}
-        opciones={dia ? horas(dia.horario.ini + PASO_RANGO, dia.horario.fin, true) : []}
+        placeholder={elegidos.length ? "Elige la hora" : "Primero elige los días"}
+        opciones={rango?.valido ? horas(rango.ini + PASO, rango.fin, true) : []}
         valor={hasta}
         onCambiar={(v) => {
           setHasta(v);
@@ -127,15 +209,35 @@ export default function FormularioHoras({ visible, descripcion, dias, onCerrar, 
         }}
         error={errores.hasta}
         obligatorio
-        deshabilitado={!dia || guardando}
+        deshabilitado={libres || guardando}
       />
+
+      {resumen ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={[s.resumen, { borderColor: colors.cardBorder, backgroundColor: colors.cardBg }]}
+        >
+          {resumen.bloqueados.length ? (
+            <Text style={[s.nota, { color: colors.exitoTexto }]}>
+              Se bloquearon: {resumen.bloqueados.join(", ")}.
+            </Text>
+          ) : null}
+          <Text style={[s.nota, { color: colors.peligroTexto }]}>No se bloquearon:</Text>
+          {resumen.fallidos.map((f) => (
+            <Text key={f.etiqueta} style={[s.nota, { color: colors.textPrimary }]}>
+              • {f.etiqueta}: {f.mensaje}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
       <View style={s.botones}>
         {guardando ? (
           <ActivityIndicator color={colors.primaryText} />
         ) : (
           <BotonesFormulario
             tituloGuardar="BLOQUEAR"
-            ayudaGuardar="Bloquea las horas elegidas"
+            ayudaGuardar="Bloquea las horas elegidas en los días elegidos"
             onGuardar={guardar}
             onCancelar={cerrar}
           />
@@ -146,5 +248,19 @@ export default function FormularioHoras({ visible, descripcion, dias, onCerrar, 
 }
 
 const s = StyleSheet.create({
+  etiqueta: { fontSize: 14, fontWeight: "bold", marginTop: 4 },
+  fila: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 6 },
+  chip: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  textoChip: { fontSize: 14, fontWeight: "600" },
+  nota: { fontSize: 13, lineHeight: 18, marginBottom: 6 },
+  resumen: { borderWidth: 1, borderRadius: 8, padding: 10, marginTop: 4 },
   botones: { marginTop: 8 },
 });

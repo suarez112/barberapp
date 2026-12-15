@@ -43,12 +43,17 @@ import {
 } from "./api";
 import FormularioHoras, { DiaHoras } from "./FormularioHoras";
 import { decidirToqueCelda } from "./toqueCelda";
+import { ResultadoDia } from "./variosDias";
+import { describirError, registrarCausa } from "@/services/api/errores";
+import { ApiError, esFuncionNoIncluida } from "@/services/api/http";
 
 // Casillas de al menos 44 x 44 px (mínimo táctil), separadas MARGEN_CASILLA por lado
 const LADO_CASILLA = 44;
 const MARGEN_CASILLA = 1.5;
 
 const NOMBRES_DIA = ["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SÁB"];
+// Botones de días de "Bloquear horas"
+const NOMBRE_CORTO = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const DIAS_LARGOS = [
   "domingo",
   "lunes",
@@ -214,10 +219,10 @@ export default function BloqueoSemanal({
   const desdeSemana = primero.fecha;
   const hastaSemana = ultimo.fecha;
 
-  // Bloqueos y citas de la semana mostrada. quitarTemporal: el bloqueo provisional que ya
-  // confirmó el servidor. Los demás provisionales (aún guardándose) se conservan para que
+  // Bloqueos y citas de la semana mostrada. quitarTemporal: los bloqueos provisionales que ya
+  // respondió el servidor. Los demás provisionales (aún guardándose) se conservan para que
   // no parpadeen.
-  const traer = (quitarTemporal?: string) =>
+  const traer = (quitarTemporal?: string | string[]) =>
     obtenerCalendarioBloqueos(
       token,
       desdeSemana,
@@ -228,12 +233,12 @@ export default function BloqueoSemanal({
       setCitasSemana(r.citas.filter((c) => c.barberoId === profesional.id));
       setBloqueos((prev) => [
         ...r.bloqueos.filter((b) => b.barberoId === profesional.id),
-        ...(prev ?? []).filter((b) => esTemporal(b) && b.id !== quitarTemporal),
+        ...(prev ?? []).filter((b) => esTemporal(b) && ![quitarTemporal ?? []].flat().includes(b.id)),
       ]);
     });
 
   // Con aviso si falla; lo que ya se veía se queda
-  const cargar = (quitarTemporal?: string) =>
+  const cargar = (quitarTemporal?: string | string[]) =>
     traer(quitarTemporal).catch((e) => {
       setBloqueos((prev) => prev ?? []);
       avisarError(e, { titulo: "No se pudieron cargar los bloqueos" });
@@ -527,18 +532,65 @@ export default function BloqueoSemanal({
     if (!h || (modo === "fecha" && d.fecha < hoy)) return [];
     return [
       modo === "fecha"
-        ? { clave: d.fecha, etiqueta: fechaCorta(d.fecha), horario: h }
-        : { clave: String(d.diaSemana), etiqueta: `Todos los ${DIAS_LARGOS[d.diaSemana]}`, horario: h },
+        ? {
+            clave: d.fecha,
+            diaSemana: d.diaSemana,
+            etiqueta: fechaCorta(d.fecha),
+            corta: `${NOMBRE_CORTO[d.diaSemana]} ${d.num}`,
+            horario: h,
+          }
+        : {
+            clave: String(d.diaSemana),
+            diaSemana: d.diaSemana,
+            etiqueta: `Todos los ${DIAS_LARGOS[d.diaSemana]}`,
+            corta: NOMBRE_CORTO[d.diaSemana],
+            horario: h,
+          },
     ];
   });
 
-  const guardarHoras = (clave: string, desde: number, hasta: number) => {
+  // Bloquea las mismas horas en varios días, uno tras otro (el backend recibe un día por llamada).
+  // Cada día se ve al instante; el que falla se quita y su mensaje del servidor va en el resultado.
+  // Los que se bloquearon no se deshacen. Con la sesión vencida o el plan sin la función se avisa
+  // como siempre y no se intentan los demás.
+  const guardarHoras = async (claves: string[], desde: number, hasta: number) => {
     const horas = { horaInicio: minutosA24(desde), horaFin: minutosA24(hasta) };
-    return crear(
-      modo === "fecha"
-        ? { barberoId: profesional.id, fecha: clave, ...horas }
-        : { barberoId: profesional.id, diaSemana: Number(clave), ...horas },
-    );
+    const lista = diasHoras
+      .filter((d) => claves.includes(d.clave))
+      .map((d) => ({
+        dia: d,
+        datos: (modo === "fecha"
+          ? { barberoId: profesional.id, fecha: d.clave, ...horas }
+          : { barberoId: profesional.id, diaSemana: d.diaSemana, ...horas }) as NuevoBloqueo,
+      }));
+    const provisionales = lista.map((l) => bloqueoTemporal(l.datos, profesional.nombre));
+    setBloqueos((prev) => [...(prev ?? []), ...provisionales]);
+    const quitarProvisional = (id: string) =>
+      setBloqueos((prev) => (prev ?? []).filter((b) => b.id !== id));
+    const resultados: ResultadoDia[] = [];
+    for (let i = 0; i < lista.length; i++) {
+      const { dia, datos } = lista[i];
+      try {
+        await crearBloqueo(token, datos);
+        resultados.push({ clave: dia.clave, etiqueta: dia.etiqueta, ok: true });
+      } catch (e) {
+        quitarProvisional(provisionales[i].id);
+        if (e instanceof ApiError && (e.status === 401 || esFuncionNoIncluida(e))) {
+          avisarError(e, { titulo: "No se pudo bloquear" });
+          for (let j = i; j < lista.length; j++) {
+            if (j > i) quitarProvisional(provisionales[j].id);
+            const resto = lista[j].dia;
+            resultados.push({ clave: resto.clave, etiqueta: resto.etiqueta, ok: false, mensaje: "No se intentó." });
+          }
+          break;
+        }
+        registrarCausa("No se pudo bloquear", e);
+        const { mensaje } = describirError(e, { titulo: "No se pudo bloquear", porDefecto: "Intenta de nuevo." });
+        resultados.push({ clave: dia.clave, etiqueta: dia.etiqueta, ok: false, mensaje });
+      }
+    }
+    await cargar(provisionales.map((p) => p.id));
+    return resultados;
   };
 
   // Primero los de una fecha (por fecha), luego los semanales de lunes a domingo
