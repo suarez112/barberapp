@@ -1,5 +1,5 @@
-// Horas de reserva: copia de la regla del backend (src/modules/citas/disponibilidad.ts: calcularHoras y
-// bloqueoSigueLasHoras). Las horas que ve el cliente y las del panel las calcula el backend; esta copia
+// Horas de reserva: copia de la regla del backend (src/modules/citas/disponibilidad.ts: calcularHoras).
+// Los bloqueos ya no siguen esta malla: el backend acepta cualquier rango dentro del horario. Las horas que ve el cliente y las del panel las calcula el backend; esta copia
 // solo sirve donde la app no puede preguntarle: el ejemplo de "Horarios de reserva" (con un intervalo
 // que aún no se guarda) y las casillas de Bloqueos. Si la regla cambia en el backend, cambia aquí.
 // Todo va en minutos desde la medianoche. Módulo puro (npm test).
@@ -63,19 +63,6 @@ export const calcularHoras = (e: {
     .map(([inicio, pegada]) => ({ inicio, pegada }));
 };
 
-// Igual que bloqueoSigueLasHoras del backend: un bloqueo de unas horas empieza en la malla o pegado al fin
-// de una cita o bloqueo, y termina en la malla, en el cierre o pegado al inicio de una cita o bloqueo
-export const bloqueoSigueLasHoras = (
-  e: { apertura: number; cierre: number; intervalo: number; ocupados: Tramo[] },
-  inicio: number,
-  fin: number,
-) => {
-  const inicioValido = enMalla(inicio, e.apertura, e.intervalo) || e.ocupados.some((t) => t.fin === inicio);
-  const finValido =
-    enMalla(fin, e.apertura, e.intervalo) || fin === e.cierre || e.ocupados.some((t) => t.inicio === fin);
-  return inicioValido && finValido;
-};
-
 // Filas de la tabla de Bloqueos: los cortes de la malla de cada día abierto (cada uno contado desde su
 // apertura) y sus cierres. Si todos los días abren a la misma hora, es la malla de ese día.
 export const filasDeBloqueos = (dias: Tramo[], intervalo: number): Tramo[] => {
@@ -96,8 +83,8 @@ export const filasDeBloqueos = (dias: Tramo[], intervalo: number): Tramo[] => {
 
 // Lo que bloquea tocar una casilla [inicio, fin) un día con ese horario: la casilla de la malla de ESE
 // día que la contiene (apertura + k × intervalo, hasta la siguiente o el cierre), menos lo que ocupan sus
-// citas si queda un solo tramo libre pegado a ellas. null si la casilla está fuera del horario o no queda
-// libre un tramo que el backend acepte.
+// citas si queda un solo tramo libre. null si la casilla está fuera del horario o lo libre queda en dos
+// pedazos (o en ninguno). El tramo no tiene que seguir la malla: el backend acepta horas libres.
 export const tramoAlTocar = (
   dia: Tramo,
   intervalo: number,
@@ -109,11 +96,5 @@ export const tramoAlTocar = (
   const base = { inicio, fin: Math.min(inicio + intervalo, dia.fin) };
   const libres = huecosLibres(base.inicio, base.fin, citas);
   if (libres.length !== 1) return null;
-  const [libre] = libres;
-  const valido = bloqueoSigueLasHoras(
-    { apertura: dia.inicio, cierre: dia.fin, intervalo, ocupados: citas },
-    libre.inicio,
-    libre.fin,
-  );
-  return valido ? libre : null;
+  return libres[0];
 };

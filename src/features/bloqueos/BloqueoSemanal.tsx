@@ -1,3 +1,4 @@
+import Boton from "@/components/ui/Boton";
 import BotonIcono from "@/components/ui/BotonIcono";
 import Selector from "@/components/ui/Selector";
 import TextoInfo from "@/components/ui/TextoInfo";
@@ -40,6 +41,7 @@ import {
   NuevoBloqueo,
   obtenerCalendarioBloqueos,
 } from "./api";
+import FormularioRango, { DiaRango } from "./FormularioRango";
 import { decidirToqueCelda } from "./toqueCelda";
 
 // Casillas de al menos 44 x 44 px (mínimo táctil), separadas MARGEN_CASILLA por lado
@@ -188,6 +190,7 @@ export default function BloqueoSemanal({
   const [paso, setPaso] = useState(PASO_POR_DEFECTO);
   // Bloqueos que se están liberando: se muestran libres mientras responde el servidor
   const [liberando, setLiberando] = useState<Set<string>>(new Set());
+  const [rangoAbierto, setRangoAbierto] = useState(false);
 
   const zonaNegocio = useNegocio().empresa?.zonaHoraria;
   // La semana se ancla a la fecha del negocio, no a la del dispositivo
@@ -307,15 +310,12 @@ export default function BloqueoSemanal({
       return b.todoElDia || (t.ini <= inicioNegocio && t.fin >= finNegocio);
     });
 
-  // Parte de la casilla [ini, fin) que ocupa una cita, según su duración real: de 0 a 1,
-  // con dónde empieza y dónde termina. null si no hay cita.
-  const coberturaCita = (fecha: string, ini: number, fin: number) => {
+  // Parte de la casilla [ini, fin) que ocupan unos tramos (citas o bloqueos): de 0 a 1, con dónde
+  // empieza y dónde termina. null si ninguno la toca.
+  const cobertura = (tramos: { ini: number; fin: number }[], ini: number, fin: number) => {
     let desde = fin;
     let hasta = ini;
-    for (const c of citasSemana) {
-      if (c.fecha !== fecha) continue;
-      const ci = horario24AMinutos(c.horaInicio);
-      const cf = horario24AMinutos(c.horaFin);
+    for (const { ini: ci, fin: cf } of tramos) {
       if (ini >= cf || ci >= fin) continue;
       desde = Math.min(desde, Math.max(ci, ini));
       hasta = Math.max(hasta, Math.min(cf, fin));
@@ -326,6 +326,16 @@ export default function BloqueoSemanal({
       hasta: (hasta - ini) / (fin - ini),
     };
   };
+  // Parte de la casilla que ocupa una cita, según su duración real
+  const coberturaCita = (fecha: string, ini: number, fin: number) =>
+    cobertura(
+      citasSemana
+        .filter((c) => c.fecha === fecha)
+        .map((c) => ({ ini: horario24AMinutos(c.horaInicio), fin: horario24AMinutos(c.horaFin) })),
+      ini,
+      fin,
+    );
+  const llena = (c: { desde: number; hasta: number }) => c.desde <= 0.01 && c.hasta >= 0.99;
   const hayCita = (fecha: string, ini: number, fin: number) =>
     coberturaCita(fecha, ini, fin) !== null;
 
@@ -348,19 +358,22 @@ export default function BloqueoSemanal({
       return ini < t.fin && t.ini < fin;
     });
 
-  // Se marca al instante y se confirma con el servidor; si falla, se revierte
+  // Se marca al instante y se confirma con el servidor; si falla, se revierte y se muestra el
+  // mensaje del servidor. true si se guardó.
   const crear = async (datos: NuevoBloqueo) => {
     const provisional = bloqueoTemporal(datos, profesional.nombre);
     setBloqueos((prev) => [...(prev ?? []), provisional]);
     try {
       await crearBloqueo(token, datos);
-      await cargar(provisional.id);
     } catch (e) {
       setBloqueos((prev) =>
         (prev ?? []).filter((b) => b.id !== provisional.id),
       );
       avisarError(e, { titulo: "No se pudo bloquear" });
+      return false;
     }
+    await cargar(provisional.id);
+    return true;
   };
 
   const quitar = async (b: Bloqueo) => {
@@ -507,6 +520,27 @@ export default function BloqueoSemanal({
     );
   };
 
+  // Días del formulario "Bloquear un rango", según el modo elegido arriba: en "Solo ese día", las
+  // fechas abiertas de la semana mostrada desde hoy; en "Cada semana", los días de la semana que abren
+  const diasRango: DiaRango[] = dias.flatMap((d) => {
+    const h = horarioDe(d.diaSemana);
+    if (!h || (modo === "fecha" && d.fecha < hoy)) return [];
+    return [
+      modo === "fecha"
+        ? { clave: d.fecha, etiqueta: fechaCorta(d.fecha), horario: h }
+        : { clave: String(d.diaSemana), etiqueta: `Todos los ${DIAS_LARGOS[d.diaSemana]}`, horario: h },
+    ];
+  });
+
+  const guardarRango = (clave: string, desde: number, hasta: number) => {
+    const horas = { horaInicio: minutosA24(desde), horaFin: minutosA24(hasta) };
+    return crear(
+      modo === "fecha"
+        ? { barberoId: profesional.id, fecha: clave, ...horas }
+        : { barberoId: profesional.id, diaSemana: Number(clave), ...horas },
+    );
+  };
+
   // Primero los de una fecha (por fecha), luego los semanales de lunes a domingo
   const ordenados = visibles
     .filter((b) => !esTemporal(b))
@@ -519,11 +553,17 @@ export default function BloqueoSemanal({
       return orden || a.horaInicio.localeCompare(b.horaInicio);
     });
 
-  // Estado de una casilla: el bloqueo de ese día, luego el semanal. La cita se dibuja
-  // encima, solo en la parte de la casilla que ocupa (ver coberturaCita)
+  // Estado de una casilla: el bloqueo de ese día, luego el semanal, con la parte de la casilla que
+  // cubren (un bloqueo de rango libre puede cubrir solo una parte). La cita se dibuja encima, solo
+  // en la parte de la casilla que ocupa (ver coberturaCita)
   const estadoCelda = (dia: DiaTabla, ini: number, fin: number) => {
-    if (buscarBloqueo(dia, "fecha", ini, fin)) return SOLO_ESE_DIA;
-    if (buscarBloqueo(dia, "semanal", ini, fin)) return CADA_SEMANA;
+    for (const [tipo, estilo] of [
+      ["fecha", SOLO_ESE_DIA],
+      ["semanal", CADA_SEMANA],
+    ] as const) {
+      const parte = cobertura(delDia(dia, tipo).map(tramo), ini, fin);
+      if (parte) return { estilo, parte };
+    }
     return null;
   };
 
@@ -549,9 +589,33 @@ export default function BloqueoSemanal({
               : "Cada semana: lo que bloquees se repite todas las semanas ese mismo día."}{" "}
             Toca una hora para bloquearla o liberarla, o toca el día de arriba
             para bloquear el día completo. Cada casilla sigue las horas de
-            reserva: el intervalo del negocio contado desde la apertura del día. Las horas con &quot;—&quot; y los días
+            reserva: el intervalo del negocio contado desde la apertura del día. Para elegir horas exactas
+            (de 5 en 5 minutos), usa &quot;Bloquear un rango&quot;. Una casilla pintada a medias tiene un
+            bloqueo que la cubre solo en parte. Las horas con &quot;—&quot; y los días
             &quot;Cerrado&quot; están fuera del horario del negocio.
           </Text>
+          <Boton
+            titulo="BLOQUEAR UN RANGO"
+            ayuda={
+              modo === "fecha"
+                ? "Abre un formulario para bloquear unas horas exactas de un día"
+                : "Abre un formulario para bloquear unas horas exactas cada semana"
+            }
+            variante="secundario"
+            onPress={() => setRangoAbierto(true)}
+            style={s.botonRango}
+          />
+          <FormularioRango
+            visible={rangoAbierto}
+            descripcion={
+              modo === "fecha"
+                ? "Solo ese día: el bloqueo aplica únicamente a esa fecha."
+                : "Cada semana: el bloqueo se repite todas las semanas ese mismo día."
+            }
+            dias={diasRango}
+            onCerrar={() => setRangoAbierto(false)}
+            onGuardar={guardarRango}
+          />
         </>
       ) : (
         <Text style={[s.ayuda, { color: colors.textSecondary }]}>
@@ -704,38 +768,54 @@ export default function BloqueoSemanal({
                     <View key={ini} style={s.fila}>
                       {dias.map((d) => {
                         const fin = finDe(d.diaSemana, fila);
-                        const bloqueo = estadoCelda(d, ini, fin);
+                        const bloqueoCelda = estadoCelda(d, ini, fin);
+                        const bloqueo = bloqueoCelda?.estilo ?? null;
+                        const bloqueoEnParte = !!bloqueoCelda && !llena(bloqueoCelda.parte);
                         const cita = coberturaCita(d.fecha, ini, fin);
-                        const completa =
-                          !!cita && cita.desde <= 0.01 && cita.hasta >= 0.99;
-                        // Una cita que llena la casilla la pinta toda; si no, solo su parte
-                        const estilo = completa ? CON_CITA : bloqueo;
+                        const completa = !!cita && llena(cita);
+                        // Una cita o un bloqueo que llena la casilla la pinta toda; si no, solo su parte
+                        const estilo = completa ? CON_CITA : bloqueoEnParte ? null : bloqueo;
                         const abierto = abiertoEn(d.diaSemana, ini);
                         const guardando = guardandoEn(d, ini, fin);
                         const pasado = modo === "fecha" && d.fecha < hoy;
                         const deshabilitado =
-                          !esAdmin || pasado || (!abierto && !estilo && !cita);
+                          !esAdmin || pasado || (!abierto && !bloqueo && !cita);
                         return (
                           <TouchableOpacity
                             key={d.fecha + ini}
                             disabled={deshabilitado}
                             accessibilityRole="button"
                             accessibilityState={{ disabled: deshabilitado }}
-                            accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}, ${minutosAHora(ini)}${guardando ? ", guardando" : cita ? ", con cita" : bloqueo ? ", bloqueado" : abierto ? ", libre" : ", cerrado"}${pasado ? ", ya pasó" : ""}`}
+                            accessibilityLabel={`${DIAS_LARGOS[d.diaSemana]} ${d.num}, ${minutosAHora(ini)}${guardando ? ", guardando" : cita ? ", con cita" : bloqueoEnParte ? ", bloqueado en parte" : bloqueo ? ", bloqueado" : abierto ? ", libre" : ", cerrado"}${pasado ? ", ya pasó" : ""}`}
                             accessibilityHint="Bloquea o libera esta hora"
                             onPress={() => tocarCelda(d, fila)}
                             style={[
                               s.celda,
                               {
                                 backgroundColor: estilo?.fondo ?? LIBRE.fondo,
-                                borderColor: estilo?.borde ?? LIBRE.borde,
+                                // Bloqueada a medias: el borde del bloqueo avisa que tiene uno
+                                borderColor: estilo?.borde ?? bloqueo?.borde ?? LIBRE.borde,
                               },
                               (!abierto || d.fecha < hoy) && s.apagado,
                               !abierto &&
                                 !estilo &&
+                                !bloqueo &&
                                 !cita && { backgroundColor: "transparent" },
                             ]}
                           >
+                            {bloqueoCelda && bloqueoEnParte && !completa ? (
+                              <View
+                                pointerEvents="none"
+                                style={[
+                                  s.parteCita,
+                                  {
+                                    top: `${bloqueoCelda.parte.desde * 100}%`,
+                                    height: `${(bloqueoCelda.parte.hasta - bloqueoCelda.parte.desde) * 100}%`,
+                                    backgroundColor: bloqueoCelda.estilo.fondo,
+                                  },
+                                ]}
+                              />
+                            ) : null}
                             {cita && !completa ? (
                               <View
                                 pointerEvents="none"
@@ -765,6 +845,13 @@ export default function BloqueoSemanal({
                                 name={estilo.simbolo}
                                 size={16}
                                 color={estilo.texto}
+                              />
+                            ) : bloqueo ? (
+                              // A medias: el símbolo va con el color del borde, que se lee sobre lo libre
+                              <Ionicons
+                                name={bloqueo.simbolo}
+                                size={16}
+                                color={bloqueo.borde}
                               />
                             ) : !abierto ? (
                               <Text
@@ -895,6 +982,7 @@ const s = StyleSheet.create({
   },
   tituloLista: { marginTop: 16 },
   ayuda: { fontSize: 12, lineHeight: 16, marginVertical: 10 },
+  botonRango: { marginBottom: 10 },
   cargando: { marginVertical: 20 },
   tarjeta: { borderRadius: 10, borderWidth: 1, padding: 8 },
   flecha: {
