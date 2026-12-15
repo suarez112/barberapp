@@ -41,7 +41,7 @@ import {
   NuevoBloqueo,
   obtenerCalendarioBloqueos,
 } from "./api";
-import FormularioRango, { DiaRango } from "./FormularioRango";
+import FormularioHoras, { DiaHoras } from "./FormularioHoras";
 import { decidirToqueCelda } from "./toqueCelda";
 
 // Casillas de al menos 44 x 44 px (mínimo táctil), separadas MARGEN_CASILLA por lado
@@ -190,7 +190,7 @@ export default function BloqueoSemanal({
   const [paso, setPaso] = useState(PASO_POR_DEFECTO);
   // Bloqueos que se están liberando: se muestran libres mientras responde el servidor
   const [liberando, setLiberando] = useState<Set<string>>(new Set());
-  const [rangoAbierto, setRangoAbierto] = useState(false);
+  const [horasAbierto, setHorasAbierto] = useState(false);
 
   const zonaNegocio = useNegocio().empresa?.zonaHoraria;
   // La semana se ancla a la fecha del negocio, no a la del dispositivo
@@ -520,9 +520,9 @@ export default function BloqueoSemanal({
     );
   };
 
-  // Días del formulario "Bloquear un rango", según el modo elegido arriba: en "Solo ese día", las
+  // Días del formulario "Bloquear horas", según el modo elegido arriba: en "Solo ese día", las
   // fechas abiertas de la semana mostrada desde hoy; en "Cada semana", los días de la semana que abren
-  const diasRango: DiaRango[] = dias.flatMap((d) => {
+  const diasHoras: DiaHoras[] = dias.flatMap((d) => {
     const h = horarioDe(d.diaSemana);
     if (!h || (modo === "fecha" && d.fecha < hoy)) return [];
     return [
@@ -532,7 +532,7 @@ export default function BloqueoSemanal({
     ];
   });
 
-  const guardarRango = (clave: string, desde: number, hasta: number) => {
+  const guardarHoras = (clave: string, desde: number, hasta: number) => {
     const horas = { horaInicio: minutosA24(desde), horaFin: minutosA24(hasta) };
     return crear(
       modo === "fecha"
@@ -585,36 +585,33 @@ export default function BloqueoSemanal({
           <Selector opciones={MODOS} valor={modo} onCambiar={setModo} />
           <Text style={[s.ayuda, { color: colors.textSecondary }]}>
             {modo === "fecha"
-              ? "Solo ese día: lo que bloquees aplica únicamente a esa fecha."
-              : "Cada semana: lo que bloquees se repite todas las semanas ese mismo día."}{" "}
-            Toca una hora para bloquearla o liberarla, o toca el día de arriba
-            para bloquear el día completo. Cada casilla sigue las horas de
-            reserva: el intervalo del negocio contado desde la apertura del día. Para elegir horas exactas
-            (de 5 en 5 minutos), usa &quot;Bloquear un rango&quot;. Una casilla pintada a medias tiene un
-            bloqueo que la cubre solo en parte. Las horas con &quot;—&quot; y los días
-            &quot;Cerrado&quot; están fuera del horario del negocio.
+              ? "Solo ese día: aplica únicamente a esa fecha."
+              : "Cada semana: se repite todas las semanas ese día."}{" "}
+            Toca una casilla (o un día) para bloquearla o liberarla. Para horas
+            exactas, usa &quot;Bloquear horas&quot;. Pintada a medias: bloqueo parcial.
+            &quot;—&quot; y &quot;Cerrado&quot;: fuera del horario.
           </Text>
           <Boton
-            titulo="BLOQUEAR UN RANGO"
+            titulo="BLOQUEAR HORAS"
             ayuda={
               modo === "fecha"
                 ? "Abre un formulario para bloquear unas horas exactas de un día"
                 : "Abre un formulario para bloquear unas horas exactas cada semana"
             }
             variante="secundario"
-            onPress={() => setRangoAbierto(true)}
-            style={s.botonRango}
+            onPress={() => setHorasAbierto(true)}
+            style={s.botonHoras}
           />
-          <FormularioRango
-            visible={rangoAbierto}
+          <FormularioHoras
+            visible={horasAbierto}
             descripcion={
               modo === "fecha"
                 ? "Solo ese día: el bloqueo aplica únicamente a esa fecha."
                 : "Cada semana: el bloqueo se repite todas las semanas ese mismo día."
             }
-            dias={diasRango}
-            onCerrar={() => setRangoAbierto(false)}
-            onGuardar={guardarRango}
+            dias={diasHoras}
+            onCerrar={() => setHorasAbierto(false)}
+            onGuardar={guardarHoras}
           />
         </>
       ) : (
@@ -982,7 +979,7 @@ const s = StyleSheet.create({
   },
   tituloLista: { marginTop: 16 },
   ayuda: { fontSize: 12, lineHeight: 16, marginVertical: 10 },
-  botonRango: { marginBottom: 10 },
+  botonHoras: { marginBottom: 10 },
   cargando: { marginVertical: 20 },
   tarjeta: { borderRadius: 10, borderWidth: 1, padding: 8 },
   flecha: {

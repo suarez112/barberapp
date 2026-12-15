@@ -6,12 +6,12 @@ import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
 
-// Las horas del rango van de 5 en 5 minutos, contadas desde la apertura del día
+// Las horas van de 5 en 5 minutos, contadas desde la apertura del día
 const PASO_RANGO = 5;
 
 // Un día que se puede elegir: una fecha ("Solo ese día") o un día de la semana ("Cada semana"),
 // con su horario de atención en minutos desde la medianoche
-export type DiaRango = {
+export type DiaHoras = {
   clave: string;
   etiqueta: string;
   horario: { ini: number; fin: number };
@@ -21,7 +21,7 @@ type Props = {
   visible: boolean;
   // "Solo ese día" o "Cada semana": lo que está elegido en la pantalla
   descripcion: string;
-  dias: DiaRango[];
+  dias: DiaHoras[];
   onCerrar: () => void;
   // true si se guardó (el error ya lo mostró quien guarda, con el mensaje del servidor)
   onGuardar: (clave: string, desde: number, hasta: number) => Promise<boolean>;
@@ -35,8 +35,8 @@ const horas = (desde: number, hasta: number, conCierre = false) => {
   return lista.map((m) => ({ valor: m, etiqueta: minutosAHora(m) }));
 };
 
-// Bloqueo de un rango libre de horas (no tiene que seguir las casillas de la tabla)
-export default function FormularioRango({ visible, descripcion, dias, onCerrar, onGuardar }: Props) {
+// "Bloquear horas": un bloqueo con horas exactas (no tiene que seguir las casillas de la tabla)
+export default function FormularioHoras({ visible, descripcion, dias, onCerrar, onGuardar }: Props) {
   const { colors } = useAppTheme();
   const [clave, setClave] = useState<string | null>(null);
   const [desde, setDesde] = useState<number | null>(null);
@@ -85,7 +85,7 @@ export default function FormularioRango({ visible, descripcion, dias, onCerrar, 
   return (
     <VentanaFormulario
       visible={visible}
-      titulo="Bloquear un rango"
+      titulo="Bloquear horas"
       descripcion={descripcion}
       onCerrar={cerrar}
       ocupado={guardando}
@@ -135,7 +135,7 @@ export default function FormularioRango({ visible, descripcion, dias, onCerrar, 
         ) : (
           <BotonesFormulario
             tituloGuardar="BLOQUEAR"
-            ayudaGuardar="Bloquea el rango de horas elegido"
+            ayudaGuardar="Bloquea las horas elegidas"
             onGuardar={guardar}
             onCancelar={cerrar}
           />
