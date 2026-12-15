@@ -6,6 +6,7 @@ import { COLORES, textoSobre } from "@/theme/paleta";
 import { BloqueoHorario, Cita } from "@/types";
 import { bloqueoAplicaEseDia, horaAMinutos, horario24AMinutos } from "@/utils/disponibilidad";
 import { hoyISO } from "@/utils/fechas";
+import { textoFranjaBloqueo } from "../textoBloqueo";
 import { ESTADO_CITA } from "./TarjetaCita";
 
 type Props = {
@@ -96,6 +97,7 @@ export default function LineaDeTiempo({
       id: String(i),
       ini: b.todoElDia ? 0 : horario24AMinutos(b.horaInicio),
       fin: b.todoElDia ? 24 * 60 : horario24AMinutos(b.horaFin),
+      todoElDia: !!b.todoElDia,
     }));
 
   // Rango visible: la jornada del día; si hay una cita fuera de ella, se amplía para que se vea
@@ -177,6 +179,10 @@ export default function LineaDeTiempo({
                   key={f.id}
                   top={yDe(ini)}
                   alto={yDe(fin) - yDe(ini)}
+                  // Horas reales del bloqueo, aunque la franja se recorte a lo visible
+                  ini={f.ini}
+                  fin={f.fin}
+                  todoElDia={f.todoElDia}
                   color={colors.textSecondary}
                   fondo={colors.bg}
                   borde={colors.cardBorder}
@@ -239,16 +245,23 @@ export default function LineaDeTiempo({
   );
 }
 
-// Franja gris con rayas diagonales y la palabra "Bloqueado"
+// Franja gris con rayas diagonales y "Bloqueado · 12:45 – 1:00 PM" (solo "Bloqueado" si no cabe;
+// las horas siempre van en la descripción accesible)
 function Rayado({
   top,
   alto,
+  ini,
+  fin,
+  todoElDia,
   color,
   fondo,
   borde,
 }: {
   top: number;
   alto: number;
+  ini: number;
+  fin: number;
+  todoElDia: boolean;
   color: string;
   fondo: string;
   borde: string;
@@ -256,11 +269,12 @@ function Rayado({
   const [ancho, setAncho] = useState(0);
   const largo = (ancho + alto) * 2;
   const cantidad = Math.ceil((ancho + alto) / 10) + 1;
+  const texto = textoFranjaBloqueo({ ini, fin, todoElDia, ancho, alto });
   return (
     <View
       onLayout={(e) => setAncho(e.nativeEvent.layout.width)}
       accessible
-      accessibilityLabel="Bloqueado"
+      accessibilityLabel={texto.accesible}
       style={[styles.bloqueo, { top, height: alto, backgroundColor: fondo, borderColor: borde }]}
     >
       {ancho > 0
@@ -280,7 +294,9 @@ function Rayado({
             />
           ))
         : null}
-      <Text style={[styles.textoBloqueo, { color, backgroundColor: fondo }]}>Bloqueado</Text>
+      <Text numberOfLines={2} style={[styles.textoBloqueo, { color, backgroundColor: fondo }]}>
+        {texto.visible}
+      </Text>
     </View>
   );
 }
@@ -314,7 +330,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  textoBloqueo: { fontSize: 12, fontWeight: "bold", paddingHorizontal: 6, borderRadius: 4, overflow: "hidden" },
+  textoBloqueo: {
+    fontSize: 12,
+    fontWeight: "bold",
+    paddingHorizontal: 6,
+    borderRadius: 4,
+    overflow: "hidden",
+    textAlign: "center",
+  },
   ahora: { position: "absolute", left: ANCHO_HORAS - 4, right: 0, height: 8, flexDirection: "row", alignItems: "center" },
   puntoAhora: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORES.rojo },
   lineaAhora: { flex: 1, height: 2, backgroundColor: COLORES.rojo },
