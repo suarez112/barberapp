@@ -58,3 +58,43 @@ export const resumirResultados = (resultados: ResultadoDia[]) => {
   const fallidos = resultados.flatMap((r) => (r.ok ? [] : [{ etiqueta: r.etiqueta, mensaje: r.mensaje }]));
   return { bloqueados, fallidos, todoBien: fallidos.length === 0 };
 };
+
+// Opciones de un bloqueo de "Bloquear horas" (apagadas por defecto):
+// - ofertaDesdeFin: se ofrece la hora justo cuando termina el bloqueo, aunque no siga la malla
+// - permiteCruce: una cita puede empezar antes del bloqueo y terminar dentro de él
+export type OpcionesBloqueo = { ofertaDesdeFin: boolean; permiteCruce: boolean };
+
+export const OPCIONES_APAGADAS: OpcionesBloqueo = { ofertaDesdeFin: false, permiteCruce: false };
+
+// Lo que se envía por cada día elegido (una llamada por día), en el orden de la lista. Las opciones
+// van siempre, con los mismos valores en cada día.
+export const datosPorDia = <D extends DiaElegible>(
+  e: {
+    barberoId: string;
+    modo: "fecha" | "semanal";
+    dias: D[];
+    claves: string[];
+    horaInicio: string;
+    horaFin: string;
+  },
+  opciones: OpcionesBloqueo,
+) =>
+  e.dias
+    .filter((d) => e.claves.includes(d.clave))
+    .map((d) => ({
+      dia: d,
+      datos: {
+        barberoId: e.barberoId,
+        ...(e.modo === "fecha" ? { fecha: d.clave } : { diaSemana: d.diaSemana }),
+        horaInicio: e.horaInicio,
+        horaFin: e.horaFin,
+        ofertaDesdeFin: opciones.ofertaDesdeFin,
+        permiteCruce: opciones.permiteCruce,
+      },
+    }));
+
+// Marca corta para la lista de bloqueos: qué opciones tiene encendidas ("" si ninguna)
+export const marcaOpciones = (b: { ofertaDesdeFin?: boolean; permiteCruce?: boolean }) =>
+  [b.ofertaDesdeFin ? "hora exacta al terminar" : "", b.permiteCruce ? "permite cruce" : ""]
+    .filter(Boolean)
+    .join(", ");

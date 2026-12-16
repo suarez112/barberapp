@@ -43,7 +43,7 @@ import {
 } from "./api";
 import FormularioHoras, { DiaHoras } from "./FormularioHoras";
 import { decidirToqueCelda } from "./toqueCelda";
-import { ResultadoDia } from "./variosDias";
+import { datosPorDia, marcaOpciones, OpcionesBloqueo, ResultadoDia } from "./variosDias";
 import { describirError, registrarCausa } from "@/services/api/errores";
 import { ApiError, esFuncionNoIncluida } from "@/services/api/http";
 
@@ -130,6 +130,8 @@ const bloqueoTemporal = (datos: NuevoBloqueo, nombre: string): Bloqueo => ({
   horaInicio: datos.todoElDia ? "00:00" : datos.horaInicio,
   horaFin: datos.todoElDia ? "24:00" : datos.horaFin,
   motivo: datos.motivo ?? null,
+  ofertaDesdeFin: !!datos.ofertaDesdeFin,
+  permiteCruce: !!datos.permiteCruce,
 });
 
 const mesDe = (fecha: string) => MESES_CORTOS[Number(fecha.slice(5, 7)) - 1];
@@ -553,16 +555,23 @@ export default function BloqueoSemanal({
   // Cada día se ve al instante; el que falla se quita y su mensaje del servidor va en el resultado.
   // Los que se bloquearon no se deshacen. Con la sesión vencida o el plan sin la función se avisa
   // como siempre y no se intentan los demás.
-  const guardarHoras = async (claves: string[], desde: number, hasta: number) => {
-    const horas = { horaInicio: minutosA24(desde), horaFin: minutosA24(hasta) };
-    const lista = diasHoras
-      .filter((d) => claves.includes(d.clave))
-      .map((d) => ({
-        dia: d,
-        datos: (modo === "fecha"
-          ? { barberoId: profesional.id, fecha: d.clave, ...horas }
-          : { barberoId: profesional.id, diaSemana: d.diaSemana, ...horas }) as NuevoBloqueo,
-      }));
+  const guardarHoras = async (
+    claves: string[],
+    desde: number,
+    hasta: number,
+    opciones: OpcionesBloqueo,
+  ) => {
+    const lista = datosPorDia(
+      {
+        barberoId: profesional.id,
+        modo,
+        dias: diasHoras,
+        claves,
+        horaInicio: minutosA24(desde),
+        horaFin: minutosA24(hasta),
+      },
+      opciones,
+    ).map((l) => ({ dia: l.dia, datos: l.datos as NuevoBloqueo }));
     const provisionales = lista.map((l) => bloqueoTemporal(l.datos, profesional.nombre));
     setBloqueos((prev) => [...(prev ?? []), ...provisionales]);
     const quitarProvisional = (id: string) =>
@@ -976,6 +985,9 @@ export default function BloqueoSemanal({
               : `Cada ${DIAS_LARGOS[b.diaSemana ?? 0]}`}{" "}
             · {textoHoras(b)}
             {b.motivo ? ` · ${b.motivo}` : ""}
+            {marcaOpciones(b) ? (
+              <Text style={{ color: colors.textSecondary }}> · {marcaOpciones(b)}</Text>
+            ) : null}
           </Text>
           {esAdmin ? (
             <BotonIcono

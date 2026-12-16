@@ -4,14 +4,17 @@ import Tocable from "@/components/ui/Tocable";
 import VentanaFormulario from "@/components/ui/VentanaFormulario";
 import { minutosAHora } from "@/utils/disponibilidad";
 import { useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Switch, Text, View } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { COLORES } from "@/theme/paleta";
 import {
   alternarDia,
   Atajo,
   clavesDeAtajo,
   DiaElegible,
   ErroresHoras,
+  OPCIONES_APAGADAS,
+  OpcionesBloqueo,
   rangoComun,
   ResultadoDia,
   resumirResultados,
@@ -32,8 +35,33 @@ type Props = {
   dias: DiaHoras[];
   onCerrar: () => void;
   // Bloquea los días uno tras otro y dice cómo le fue a cada uno
-  onGuardar: (claves: string[], desde: number, hasta: number) => Promise<ResultadoDia[]>;
+  onGuardar: (
+    claves: string[],
+    desde: number,
+    hasta: number,
+    opciones: OpcionesBloqueo,
+  ) => Promise<ResultadoDia[]>;
 };
+
+// Las horas de los ejemplos son ilustrativas: no se calculan
+const OPCIONES: { campo: keyof OpcionesBloqueo; titulo: string; ayuda: string; ejemplo: string }[] = [
+  {
+    campo: "ofertaDesdeFin",
+    titulo: "Ofrecer la hora exacta en que termina este bloqueo",
+    ayuda:
+      "Apagado: las horas siguen la malla de siempre. Encendido: se ofrece la hora justo cuando termina el bloqueo.",
+    ejemplo:
+      "Tienes un bloqueo hasta las 2:05 y citas cada 40 minutos. Apagado: la siguiente hora es 2:20. Encendido: la siguiente hora es 2:05.",
+  },
+  {
+    campo: "permiteCruce",
+    titulo: "Permitir que una cita termine dentro de este bloqueo",
+    ayuda:
+      "Apagado: una cita nunca se cruza con este bloqueo. Encendido: puede empezar antes del bloqueo y terminar dentro de él, sin pasarse de donde termina.",
+    ejemplo:
+      "Tienes un bloqueo de 1:00 a 2:00. Encendido: una cita de 12:40 a 1:20 se permite. Apagado: esa cita no se ofrece.",
+  },
+];
 
 // Opciones de hora de 5 en 5 desde "desde"; conCierre agrega "hasta" aunque no caiga en el paso
 const horas = (desde: number, hasta: number, conCierre = false) => {
@@ -55,6 +83,7 @@ export default function FormularioHoras({ visible, descripcion, dias, onCerrar, 
   const [elegidos, setElegidos] = useState<string[]>([]);
   const [desde, setDesde] = useState<number | null>(null);
   const [hasta, setHasta] = useState<number | null>(null);
+  const [opciones, setOpciones] = useState<OpcionesBloqueo>(OPCIONES_APAGADAS);
   const [errores, setErrores] = useState<ErroresHoras>({});
   const [guardando, setGuardando] = useState(false);
   const [resumen, setResumen] = useState<ReturnType<typeof resumirResultados> | null>(null);
@@ -68,6 +97,7 @@ export default function FormularioHoras({ visible, descripcion, dias, onCerrar, 
     setElegidos([]);
     setDesde(null);
     setHasta(null);
+    setOpciones(OPCIONES_APAGADAS);
     setErrores({});
     setResumen(null);
     onCerrar();
@@ -90,7 +120,7 @@ export default function FormularioHoras({ visible, descripcion, dias, onCerrar, 
     enviando.current = true;
     setGuardando(true);
     setResumen(null);
-    const resultados = await onGuardar(elegidos, desde, hasta);
+    const resultados = await onGuardar(elegidos, desde, hasta, opciones);
     enviando.current = false;
     setGuardando(false);
     const r = resumirResultados(resultados);
@@ -212,6 +242,26 @@ export default function FormularioHoras({ visible, descripcion, dias, onCerrar, 
         deshabilitado={libres || guardando}
       />
 
+      {OPCIONES.map(({ campo, titulo, ayuda, ejemplo }) => (
+        <View key={campo} style={[s.opcion, { borderTopColor: colors.cardBorder }]}>
+          <View style={s.textosOpcion}>
+            <Text style={[s.tituloOpcion, { color: colors.textPrimary }]}>{titulo}</Text>
+            <Text style={[s.ayudaOpcion, { color: colors.textPrimary }]}>{ayuda}</Text>
+            <Text style={[s.ejemplo, { color: colors.textSecondary }]}>{ejemplo}</Text>
+          </View>
+          <Switch
+            accessibilityLabel={titulo}
+            accessibilityHint="Enciende o apaga esta opción para este bloqueo"
+            value={opciones[campo]}
+            disabled={guardando}
+            onValueChange={(valor) => setOpciones((o) => ({ ...o, [campo]: valor }))}
+            trackColor={{ true: colors.primary, false: colors.inputBorder }}
+            thumbColor={COLORES.blanco}
+            {...({ activeThumbColor: COLORES.blanco } as any)}
+          />
+        </View>
+      ))}
+
       {resumen ? (
         <View
           accessibilityLiveRegion="polite"
@@ -261,6 +311,19 @@ const s = StyleSheet.create({
   },
   textoChip: { fontSize: 14, fontWeight: "600" },
   nota: { fontSize: 13, lineHeight: 18, marginBottom: 6 },
+  opcion: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 4,
+    marginBottom: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  textosOpcion: { flex: 1 },
+  tituloOpcion: { fontSize: 14, fontWeight: "600" },
+  ayudaOpcion: { fontSize: 13, lineHeight: 18, marginTop: 4 },
+  ejemplo: { fontSize: 12, lineHeight: 17, marginTop: 4 },
   resumen: { borderWidth: 1, borderRadius: 8, padding: 10, marginTop: 4 },
   botones: { marginTop: 8 },
 });

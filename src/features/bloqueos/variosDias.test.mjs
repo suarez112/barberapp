@@ -1,7 +1,16 @@
 // Pruebas del formulario "Bloquear horas" con varios días (npm test)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alternarDia, clavesDeAtajo, rangoComun, resumirResultados, validarHoras } from "./variosDias.ts";
+import {
+  alternarDia,
+  clavesDeAtajo,
+  datosPorDia,
+  marcaOpciones,
+  OPCIONES_APAGADAS,
+  rangoComun,
+  resumirResultados,
+  validarHoras,
+} from "./variosDias.ts";
 
 const m = (hhmm) => {
   const [h, mm] = hhmm.split(":").map(Number);
@@ -63,4 +72,67 @@ test("resumen de resultados parciales: qué se bloqueó y qué no, con el mensaj
     todoBien: false,
   });
   assert.equal(resumirResultados([{ clave: "d1", etiqueta: "lunes", ok: true }]).todoBien, true);
+});
+
+const DIAS_OPCIONES = [
+  { clave: "2026-12-14", diaSemana: 1, horario: H },
+  { clave: "2026-12-15", diaSemana: 2, horario: H },
+  { clave: "2026-12-16", diaSemana: 3, horario: H },
+];
+const base = (modo, claves) => ({ barberoId: "b1", modo, dias: DIAS_OPCIONES, claves, horaInicio: "13:00", horaFin: "14:05" });
+
+test("las opciones apagadas se envían en false", () => {
+  const [uno] = datosPorDia(base("fecha", ["2026-12-14"]), OPCIONES_APAGADAS);
+  assert.deepEqual(uno.datos, {
+    barberoId: "b1",
+    fecha: "2026-12-14",
+    horaInicio: "13:00",
+    horaFin: "14:05",
+    ofertaDesdeFin: false,
+    permiteCruce: false,
+  });
+});
+
+test("cada casilla envía solo su campo encendido", () => {
+  const [a] = datosPorDia(base("fecha", ["2026-12-14"]), { ofertaDesdeFin: true, permiteCruce: false });
+  assert.equal(a.datos.ofertaDesdeFin, true);
+  assert.equal(a.datos.permiteCruce, false);
+  const [b] = datosPorDia(base("fecha", ["2026-12-14"]), { ofertaDesdeFin: false, permiteCruce: true });
+  assert.equal(b.datos.ofertaDesdeFin, false);
+  assert.equal(b.datos.permiteCruce, true);
+});
+
+test("varios días: una llamada por día con los mismos valores de las opciones", () => {
+  const opciones = { ofertaDesdeFin: true, permiteCruce: true };
+  const lista = datosPorDia(base("fecha", ["2026-12-16", "2026-12-14"]), opciones);
+  assert.deepEqual(lista.map((l) => l.datos.fecha), ["2026-12-14", "2026-12-16"]);
+  for (const l of lista) {
+    assert.equal(l.datos.ofertaDesdeFin, true);
+    assert.equal(l.datos.permiteCruce, true);
+    assert.equal(l.datos.horaInicio, "13:00");
+    assert.equal(l.datos.horaFin, "14:05");
+  }
+});
+
+test("cada semana: envía diaSemana (sin fecha) y las opciones en cada día", () => {
+  const lista = datosPorDia(base("semanal", ["2026-12-14", "2026-12-15"]), { ofertaDesdeFin: false, permiteCruce: true });
+  assert.deepEqual(
+    lista.map((l) => l.datos),
+    [1, 2].map((diaSemana) => ({
+      barberoId: "b1",
+      diaSemana,
+      horaInicio: "13:00",
+      horaFin: "14:05",
+      ofertaDesdeFin: false,
+      permiteCruce: true,
+    })),
+  );
+});
+
+test("marca de la lista según las opciones encendidas", () => {
+  assert.equal(marcaOpciones({}), "");
+  assert.equal(marcaOpciones({ ofertaDesdeFin: false, permiteCruce: false }), "");
+  assert.equal(marcaOpciones({ ofertaDesdeFin: true }), "hora exacta al terminar");
+  assert.equal(marcaOpciones({ permiteCruce: true }), "permite cruce");
+  assert.equal(marcaOpciones({ ofertaDesdeFin: true, permiteCruce: true }), "hora exacta al terminar, permite cruce");
 });
