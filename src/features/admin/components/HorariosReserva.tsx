@@ -25,18 +25,23 @@ const DIAS_LARGOS = ["domingo", "lunes", "martes", "miércoles", "jueves", "vier
 const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0];
 const HORAS_EN_EJEMPLO = 4;
 
-const INTERRUPTORES: { campo: keyof OpcionesBloqueo; titulo: string; ayuda: string }[] = [
+const INTERRUPTORES: { campo: keyof OpcionesBloqueo; titulo: string; ayuda: string; ejemplo: string }[] = [
   {
     campo: "bloqueoOfertaDesdeFin",
     titulo: "Ofrecer la hora exacta en que termina un bloqueo",
     ayuda:
-      "Apagado: las horas siguen la malla de siempre. Encendido: si un bloqueo termina a las 2:05, también se ofrece las 2:05.",
+      "Apagado: las horas siguen la malla de siempre. Encendido: se ofrece la hora justo cuando termina el bloqueo.",
+    // Horas ilustrativas: no se calculan
+    ejemplo:
+      "Tienes un bloqueo hasta las 2:05 y citas cada 40 minutos. Apagado: la siguiente hora es 2:20. Encendido: la siguiente hora es 2:05.",
   },
   {
     campo: "bloqueoPermiteCruce",
     titulo: "Permitir que una cita termine dentro de un bloqueo",
     ayuda:
-      "Apagado: una cita nunca se cruza con un bloqueo. Encendido: puede empezar antes del bloqueo y terminar dentro de él, hasta donde termina el bloqueo.",
+      "Apagado: una cita nunca se cruza con un bloqueo. Encendido: puede empezar antes del bloqueo y terminar dentro de él, sin pasarse de donde termina.",
+    ejemplo:
+      "Tienes un bloqueo de 1:00 a 2:00. Encendido: una cita de 12:40 a 1:20 se permite. Apagado: esa cita no se ofrece.",
   },
 ];
 
@@ -155,11 +160,12 @@ export default function HorariosReserva({ perfil, opcionesBloqueo, errorOpciones
           </Text>
         ) : null}
         {opciones
-          ? INTERRUPTORES.map(({ campo, titulo, ayuda }) => (
+          ? INTERRUPTORES.map(({ campo, titulo, ayuda, ejemplo }) => (
               <View key={campo} style={[styles.opcion, { borderTopColor: colors.cardBorder }]}>
                 <View style={styles.textos}>
                   <Text style={[styles.titulo, { color: colors.textPrimary }]}>{titulo}</Text>
-                  <Text style={[styles.nota, { color: colors.textSecondary }]}>{ayuda}</Text>
+                  <Text style={[styles.ayuda, { color: colors.textPrimary }]}>{ayuda}</Text>
+                  <Text style={[styles.nota, { color: colors.textSecondary }]}>{ejemplo}</Text>
                 </View>
                 <Switch
                   accessibilityLabel={titulo}
@@ -203,4 +209,5 @@ const styles = StyleSheet.create({
   },
   textos: { flex: 1 },
   titulo: { fontSize: 14, fontWeight: "600" },
+  ayuda: { fontSize: 13, marginTop: 4 },
 });
