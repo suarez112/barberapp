@@ -10,14 +10,12 @@ import {
   Suscripcion,
   actualizarMiEmpresa,
   guardarIntervaloReservas,
-  obtenerIntervaloReservas,
   obtenerMiEmpresa,
   obtenerSuscripcion,
   subirFotoEmpresa,
   Coordenadas,
 } from "../cuenta/api";
 import { useCerrarSesion } from "../sesion/useCerrarSesion";
-import { CambiosReserva, OpcionesBloqueo } from "./opcionesReserva";
 
 // Estado de "Mi negocio": suscripción, perfil y sus acciones. Los dos responden
 // aunque la suscripción haya vencido.
@@ -29,9 +27,6 @@ export function useMiEmpresa(token: string) {
   const [perfil, setPerfil] = useState<PerfilEmpresa | null>(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
-  // Opciones de los bloqueos: undefined = cargando; null = no se muestran (sin permiso o con error)
-  const [opcionesBloqueo, setOpcionesBloqueo] = useState<OpcionesBloqueo | null | undefined>(undefined);
-  const [errorOpciones, setErrorOpciones] = useState<string | null>(null);
 
   // 401: el token ya no sirve. Devuelve true si el error se resolvió aquí
   // (o si fue una cancelación).
@@ -51,26 +46,6 @@ export function useMiEmpresa(token: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-
-  // Opciones de los bloqueos (aparte: si fallan, el resto del panel sigue). Un 403 (empleado) no
-  // es error: solo no se muestran. El 401 lo maneja la carga del perfil.
-  const cargarOpciones = useCallback(() => {
-    obtenerIntervaloReservas(token, senal())
-      .then(({ bloqueoOfertaDesdeFin, bloqueoPermiteCruce }) => {
-        setOpcionesBloqueo({ bloqueoOfertaDesdeFin, bloqueoPermiteCruce });
-        setErrorOpciones(null);
-      })
-      .catch((error) => {
-        if (esCancelada(error)) return;
-        setOpcionesBloqueo(null);
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return;
-        registrarCausa("Opciones de los bloqueos", error);
-        setErrorOpciones(
-          describirError(error, { titulo: "", porDefecto: "Vuelve a abrir Mi negocio para intentarlo otra vez." })
-            .mensaje,
-        );
-      });
-  }, [token, senal]);
 
   // Pide suscripción y perfil; el estado cambia cuando responde el servidor
   const cargar = useCallback(
@@ -95,18 +70,13 @@ export function useMiEmpresa(token: string) {
   );
 
   useEffect(() => {
-    if (!token) return;
-    cargar();
-    cargarOpciones();
-  }, [token, cargar, cargarOpciones]);
+    if (token) cargar();
+  }, [token, cargar]);
 
   const recargar = () => {
     setCargando(true);
     setErrorCarga(null);
-    setOpcionesBloqueo(undefined);
-    setErrorOpciones(null);
     cargar();
-    cargarOpciones();
   };
 
   // Vuelve a consultar solo la suscripción (cada día, al volver a la app o
@@ -161,22 +131,12 @@ export function useMiEmpresa(token: string) {
       );
     }, "No se pudo guardar la ubicación.");
 
-  // Envía solo lo que cambió (intervalo y/o opciones de los bloqueos)
-  const guardarIntervalo = (cambios: CambiosReserva) =>
+  const guardarIntervalo = (minutos: number) =>
     ejecutar(async () => {
-      const r = await guardarIntervaloReservas(token, cambios);
-      setPerfil((p) => (p ? { ...p, intervaloMinutos: r.intervaloMinutos } : p));
-      setOpcionesBloqueo((o) =>
-        o ? { bloqueoOfertaDesdeFin: r.bloqueoOfertaDesdeFin, bloqueoPermiteCruce: r.bloqueoPermiteCruce } : o,
-      );
-      avisar(
-        "Horarios guardados",
-        cambios.intervaloMinutos !== undefined
-          ? "Tus clientes ya ven las horas con el nuevo intervalo."
-          : "Tus clientes ya ven las horas con las nuevas opciones de los bloqueos.",
-        "exito",
-      );
-    }, "No se pudieron guardar los horarios de reserva.");
+      const { intervaloMinutos } = await guardarIntervaloReservas(token, minutos);
+      setPerfil((p) => (p ? { ...p, intervaloMinutos } : p));
+      avisar("Horarios guardados", "Tus clientes ya ven las horas con el nuevo intervalo.", "exito");
+    }, "No se pudo guardar el intervalo.");
 
   const guardarFoto = (foto: FotoElegida) =>
     ejecutar(async () => {
@@ -188,8 +148,6 @@ export function useMiEmpresa(token: string) {
   return {
     suscripcion,
     perfil,
-    opcionesBloqueo,
-    errorOpciones,
     cargando,
     errorCarga,
     recargar,

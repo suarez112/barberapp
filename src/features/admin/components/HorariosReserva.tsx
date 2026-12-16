@@ -1,21 +1,13 @@
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Switch, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Boton from "@/components/ui/Boton";
 import { fondoBotonApagado, textoBotonApagado } from "@/components/ui/estiloBotonApagado";
 import Desplegable from "@/components/ui/Desplegable";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { COLORES } from "@/theme/paleta";
 import { duracionEnMinutos, horario24AMinutos, minutosAHora } from "@/utils/disponibilidad";
 import { calcularHoras } from "@/utils/horasReserva";
 import { useNegocio } from "../../negocio/NegocioProvider";
 import { PerfilEmpresa } from "../../cuenta/api";
-import {
-  CambiosReserva,
-  OpcionesBloqueo,
-  cambiosReserva,
-  hayCambios,
-  opcionesElegidas,
-} from "../opcionesReserva";
 
 const INTERVALOS = [10, 20, 30, 40, 50, 60].map((m) => ({
   valor: m,
@@ -24,21 +16,6 @@ const INTERVALOS = [10, 20, 30, 40, 50, 60].map((m) => ({
 const DIAS_LARGOS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0];
 const HORAS_EN_EJEMPLO = 4;
-
-const INTERRUPTORES: { campo: keyof OpcionesBloqueo; titulo: string; ayuda: string }[] = [
-  {
-    campo: "bloqueoOfertaDesdeFin",
-    titulo: "Ofrecer la hora exacta en que termina un bloqueo",
-    ayuda:
-      "Apagado: las horas siguen la malla de siempre. Encendido: si un bloqueo termina a las 2:05, también se ofrece las 2:05.",
-  },
-  {
-    campo: "bloqueoPermiteCruce",
-    titulo: "Permitir que una cita termine dentro de un bloqueo",
-    ayuda:
-      "Apagado: una cita nunca se cruza con un bloqueo. Encendido: puede empezar antes del bloqueo y terminar dentro de él, hasta donde termina el bloqueo.",
-  },
-];
 
 // 570 -> "9:30" (sin cero inicial ni AM/PM, como lo ven los clientes)
 const horaCorta = (total: number) => {
@@ -74,19 +51,13 @@ const ejemploDeHoras = (apertura: number, cierre: number, intervalo: number, ser
 
 type Props = {
   perfil: PerfilEmpresa;
-  // undefined = cargando; null = no se muestran (sin permiso o no cargaron)
-  opcionesBloqueo: OpcionesBloqueo | null | undefined;
-  errorOpciones: string | null;
-  onGuardar: (cambios: CambiosReserva) => Promise<boolean>;
+  onGuardar: (minutos: number) => Promise<boolean>;
 };
 
 // "Horarios de reserva": cada cuánto pueden agendar los clientes
-export default function HorariosReserva({ perfil, opcionesBloqueo, errorOpciones, onGuardar }: Props) {
+export default function HorariosReserva({ perfil, onGuardar }: Props) {
   const { colors } = useAppTheme();
   const [elegido, setElegido] = useState(perfil.intervaloMinutos);
-  // Interruptores tocados encima de lo guardado (al guardar, lo guardado los iguala)
-  const [tocadas, setTocadas] = useState<Partial<OpcionesBloqueo>>({});
-  const opciones = opcionesElegidas(opcionesBloqueo, tocadas);
   const [guardando, setGuardando] = useState(false);
   const { servicios } = useNegocio();
   // Sin servicios todavía, el ejemplo usa uno que dura lo mismo que el intervalo
@@ -103,16 +74,12 @@ export default function HorariosReserva({ perfil, opcionesBloqueo, errorOpciones
         masCorto ?? elegido,
       )
     : [];
-  const cambios = cambiosReserva(
-    { intervaloMinutos: perfil.intervaloMinutos, opciones: opcionesBloqueo },
-    { intervaloMinutos: elegido, opciones },
-  );
-  const cambio = hayCambios(cambios);
+  const cambio = elegido !== perfil.intervaloMinutos;
 
   const guardar = async () => {
-    if (guardando || !cambio) return;
+    if (guardando) return;
     setGuardando(true);
-    if (await onGuardar(cambios)) setTocadas({});
+    await onGuardar(elegido);
     setGuardando(false);
   };
 
@@ -146,38 +113,10 @@ export default function HorariosReserva({ perfil, opcionesBloqueo, errorOpciones
             Abre al menos un día en el horario para ver el ejemplo.
           </Text>
         )}
-        {opcionesBloqueo === undefined ? (
-          <ActivityIndicator style={styles.cargando} color={colors.primaryText} />
-        ) : null}
-        {errorOpciones ? (
-          <Text style={[styles.nota, { color: colors.peligroTexto }]}>
-            No se pudieron cargar las opciones de los bloqueos. {errorOpciones}
-          </Text>
-        ) : null}
-        {opciones
-          ? INTERRUPTORES.map(({ campo, titulo, ayuda }) => (
-              <View key={campo} style={[styles.opcion, { borderTopColor: colors.cardBorder }]}>
-                <View style={styles.textos}>
-                  <Text style={[styles.titulo, { color: colors.textPrimary }]}>{titulo}</Text>
-                  <Text style={[styles.nota, { color: colors.textSecondary }]}>{ayuda}</Text>
-                </View>
-                <Switch
-                  accessibilityLabel={titulo}
-                  accessibilityHint="Cambia la opción; se aplica al tocar Guardar horarios de reserva"
-                  value={opciones[campo]}
-                  disabled={guardando}
-                  onValueChange={(valor) => setTocadas((t) => ({ ...t, [campo]: valor }))}
-                  trackColor={{ true: colors.primary, false: colors.inputBorder }}
-                  thumbColor={COLORES.blanco}
-                  {...({ activeThumbColor: COLORES.blanco } as any)}
-                />
-              </View>
-            ))
-          : null}
       </View>
       <Boton
         titulo={guardando ? "GUARDANDO…" : "GUARDAR HORARIOS DE RESERVA"}
-        ayuda="Guarda el intervalo y las opciones de los bloqueos"
+        ayuda="Guarda cada cuántos minutos pueden agendar tus clientes"
         deshabilitado={!cambio || guardando}
         style={fondoBotonApagado(colors, !cambio || guardando)}
         textStyle={textoBotonApagado(colors, !cambio || guardando)}
@@ -191,16 +130,4 @@ const styles = StyleSheet.create({
   tarjeta: { borderWidth: 1, borderRadius: 10, padding: 14, marginBottom: 6 },
   ejemplo: { fontSize: 14, fontWeight: "700", marginTop: 4 },
   nota: { fontSize: 12, marginTop: 4 },
-  cargando: { marginTop: 12 },
-  opcion: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    minHeight: 44,
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-  },
-  textos: { flex: 1 },
-  titulo: { fontSize: 14, fontWeight: "600" },
 });

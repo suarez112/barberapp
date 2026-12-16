@@ -61,8 +61,6 @@ export default function PanelAdministrador({ personal }: { personal: Personal })
   const {
     suscripcion,
     perfil,
-    opcionesBloqueo,
-    errorOpciones,
     cargando,
     errorCarga,
     recargar,
@@ -148,12 +146,7 @@ export default function PanelAdministrador({ personal }: { personal: Personal })
           {/* "Yo también atiendo clientes" ahora está al inicio de Equipo */}
           <DatosNegocio perfil={perfil} onGuardar={guardarDatos} />
           <SeccionPlegable titulo="Horarios de reserva" icono="calendar-outline" abiertaAlInicio>
-            <HorariosReserva
-              perfil={perfil}
-              opcionesBloqueo={opcionesBloqueo}
-              errorOpciones={errorOpciones}
-              onGuardar={guardarIntervalo}
-            />
+            <HorariosReserva perfil={perfil} onGuardar={guardarIntervalo} />
           </SeccionPlegable>
           <SeccionPlegable titulo="Ubicación" icono="location-outline">
             <UbicacionNegocio perfil={perfil} onGuardar={guardarUbicacion} />
