@@ -2,6 +2,7 @@ import { request } from "../../services/api/http";
 import { DiaHorario } from "../../types";
 import { FotoElegida, formularioFoto } from "../../utils/imagenes";
 import { Aceptacion } from "../legal/api";
+import type { CambiosReserva, OpcionesBloqueo } from "../admin/opcionesReserva";
 
 export type { FotoElegida };
 
@@ -189,10 +190,17 @@ export const obtenerSuscripcion = (token: string, signal?: AbortSignal) =>
 export const obtenerMiEmpresa = (token: string, signal?: AbortSignal) =>
   request<PerfilEmpresa>("/api/v1/admin/empresa", { token, signal });
 
-export const guardarIntervaloReservas = (token: string, intervaloMinutos: number) =>
-  request<{ mensaje: string; intervaloMinutos: number }>("/api/v1/admin/empresa/intervalo", {
+// Intervalo de reservas y las dos opciones de los bloqueos (solo administradores; un empleado recibe 403)
+export type IntervaloReservas = OpcionesBloqueo & { intervaloMinutos: number };
+
+export const obtenerIntervaloReservas = (token: string, signal?: AbortSignal) =>
+  request<IntervaloReservas>("/api/v1/admin/empresa/intervalo", { token, signal });
+
+// Envía solo los campos que cambian; el servidor conserva los demás
+export const guardarIntervaloReservas = (token: string, cambios: CambiosReserva) =>
+  request<IntervaloReservas & { mensaje: string }>("/api/v1/admin/empresa/intervalo", {
     method: "PUT",
-    body: { intervaloMinutos },
+    body: cambios,
     token,
   });
 
