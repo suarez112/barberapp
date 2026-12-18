@@ -32,7 +32,7 @@ import { Barbero, Dia } from "@/types";
 import { crearDia, DIAS_MAXIMOS_RESERVA, fechaConDia, sumarDias } from "@/utils/fechas";
 import { hoyEn } from "@/utils/zonaHoraria";
 import { formatearPesos, normalizar } from "@/utils/formato";
-import { paisDeNegocio } from "@/utils/paisNegocio";
+import { ejemploBusquedaCliente, paisDeNegocio } from "@/utils/paisNegocio";
 import { soloDigitos } from "@/utils/telefonos";
 import { Cliente, listarClientes } from "../../clientes/api";
 import { useNegocio } from "../../negocio/NegocioProvider";
@@ -391,7 +391,7 @@ export default function NuevaCitaHoja({
                   <CampoTexto
                     etiqueta="Buscar cliente"
                     ayuda="Escribe el nombre o el número de celular del cliente"
-                    placeholder="ej: Juan o 300 123"
+                    placeholder={ejemploBusquedaCliente(paisDeNegocio(empresa))}
                     value={busqueda}
                     onChangeText={setBusqueda}
                     autoCapitalize="none"

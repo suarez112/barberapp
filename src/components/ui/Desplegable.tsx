@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ComponentRef, useEffect, useMemo, useRef, useState } from "react";
+import { ComponentRef, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Modal,
@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "../../theme/ThemeProvider";
 import CampoTexto from "./CampoTexto";
+import { atributosError, idMensajeError } from "./errorAccesible";
 import Tocable from "./Tocable";
 import { COLORES } from "@/theme/paleta";
 import { useEscapeCierra } from "@/hooks/useEscapeCierra";
@@ -114,6 +115,8 @@ export default function Desplegable<T extends string | number>({
   const refCampo = useRef<ComponentRef<typeof View>>(null);
   useRegistroError(refCampo, error);
   const refLista = useRef<ComponentRef<typeof View>>(null);
+  // Id estable del mensaje de error: el botón lo anuncia como su descripción (solo con error)
+  const idError = idMensajeError(useId());
 
   const conBuscador = buscable;
   const altoOpcion = anclada ? ALTO_OPCION_ANCLADA : ALTO_OPCION;
@@ -242,6 +245,7 @@ export default function Desplegable<T extends string | number>({
             .filter(Boolean)
             .join(". ")}
           aria-invalid={Boolean(error)}
+          {...atributosError(idError, error)}
           accessibilityState={{ disabled: deshabilitado, expanded: abierto }}
           disabled={deshabilitado}
           onPress={abrir}
@@ -264,7 +268,7 @@ export default function Desplegable<T extends string | number>({
           <Ionicons name={abierto ? "chevron-up" : "chevron-down"} size={18} color={colors.textSecondary} />
         </Tocable>
         {error ? (
-          <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>
+          <Text nativeID={idError} accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>
             {error}
           </Text>
         ) : null}

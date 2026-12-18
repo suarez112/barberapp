@@ -23,8 +23,12 @@ type Props = { suscripcion: Suscripcion; miNegocio: ReactNode; nombreNegocio?: s
 // ve el aviso con el correo de soporte: no se habla de planes ni pagos.
 export default function PanelVencido({ suscripcion, miNegocio, nombreNegocio, usuario }: Props) {
   const modo = useModoPanel();
-  const salir = useSalirDelPanel();
   const [pestana, setPestana] = useState<PestanaPanel>("PLANES");
+  // Atrás: desde Mi negocio vuelve a Planes; en Planes pide cerrar sesión
+  const salir = useSalirDelPanel({
+    enInicial: pestana === "PLANES",
+    irAInicial: () => setPestana("PLANES"),
+  });
 
   if (!PAGOS_EN_APP) {
     const correo = CONTACTO.correo;

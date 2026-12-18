@@ -1,16 +1,17 @@
+import { CONTACTO } from "@/config/app";
+import { usePlanes } from "@/features/planes/usePlanes";
 import { Image } from "expo-image";
 import { Href } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, type ScrollViewInstance, Text, View, type ViewStyle } from "react-native";
 import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
-import { CONTACTO } from "@/config/app";
 import {
   BotonLanding,
   CajaIcono,
   Contenedor,
   EncabezadoSeccion,
-  Etiqueta,
   EnlaceTexto,
+  Etiqueta,
   FUENTE,
   Icono,
   NombreIcono,
@@ -24,7 +25,6 @@ import {
   useFoco,
 } from "./componentes";
 import { DibujoCrecimiento, DibujoEquipo, DibujoFinanzas, DibujoReservas, PanelEjemplo } from "./Ilustraciones";
-import { usePlanes } from "@/features/planes/usePlanes";
 import SeccionPlanes from "./SeccionPlanes";
 
 // Página principal de Agendality. Solo existe en la web (la importa app/index.tsx únicamente allí).
@@ -86,7 +86,7 @@ const FUNCIONES: {
     puntos: [
       "Enlace propio y código QR para promocionar tu negocio",
       "Más tiempo para atender, menos tiempo al teléfono",
-      "Recordatorios automáticos que reducen las inasistencias",
+      "Notificaciones de citas en tu panel y recordatorios automáticos para tus clientes con cuenta",
     ],
     dibujo: DibujoReservas,
   },
@@ -140,12 +140,12 @@ const PASOS = [
   { titulo: "Agrega a tu equipo", texto: "Invita a tus profesionales. Cada uno tendrá su propia agenda." },
   {
     titulo: "Comparte y recibe citas",
-    texto: "Envía tu enlace o pega tu QR. Las reservas llegan solas y los recordatorios salen automáticos.",
+    texto: "Envía tu enlace o pega tu QR. Las reservas llegan solas a tu agenda.",
   },
 ];
 
 const POR_QUE: { icono: NombreIcono; titulo: string; texto: string }[] = [
-  { icono: "celular", titulo: "Celular y computador", texto: "Usa la app o la web. Tu información se mantiene igual en ambos." },
+  { icono: "celular", titulo: "Celular y computador", texto: "Usa la web desde tu celular o tu computador. Tu información se mantiene igual en ambos." },
   {
     icono: "dinero",
     titulo: "Pagas solo lo que usas",
@@ -169,11 +169,11 @@ const PREGUNTAS = [
   },
   {
     q: "¿Mis clientes tienen que descargar algo?",
-    r: "No es obligatorio. Pueden reservar desde tu enlace en el navegador o usar la app si la prefieren.",
+    r: "No. Pueden reservar desde tu enlace en el navegador, sin descargar nada.",
   },
   {
     q: "¿Puedo usarlo desde el celular y el computador?",
-    r: "Sí. Tienes la app móvil y la versión web con la misma información, siempre actualizada.",
+    r: "Sí. Funciona en el navegador del celular y del computador, con la misma información siempre actualizada.",
   },
   { q: "¿Puedo cancelar cuando quiera?", r: "Sí. No hay permanencia mínima en el plan mensual." },
 ];
@@ -299,12 +299,11 @@ export default function LandingScreen() {
                     marginBottom: 20,
                   }}
                 >
-                  Administra tu negocio y deja que <T style={{ color: C.amarillo }}>tus clientes agenden 24/7.</T>
+                  Tu negocio merece <T style={{ color: C.amarillo }}>más que una agenda.</T>
                 </T>
               </Animated.View>
               <T style={{ color: C.grisMuyClaro, fontSize: movil ? 17 : 19, lineHeight: movil ? 27 : 30, maxWidth: 540, marginBottom: 32 }}>
-                Automatiza tus reservas, controla el balance diario, semanal y mensual de tu empresa, asigna una agenda a
-                cada empleado y proyecta el crecimiento de tu establecimiento.
+                Administra tus citas, clientes, empleados y ganancias desde un solo lugar. Tus clientes reservan 24/7 mientras tú te concentras en hacer crecer tu negocio.
               </T>
               <View style={{ flexDirection: movil ? "column" : "row", gap: 14, alignSelf: movil ? "stretch" : "flex-start" }}>
                 <BotonLanding
@@ -326,7 +325,7 @@ export default function LandingScreen() {
                 />
               </View>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 18, marginTop: 18 }}>
-                {["Sin tarjeta de crédito", "Sin contratos", "Web y app móvil"].map((t) => (
+                {["Sin tarjeta de crédito", "Sin contratos", "Web, funciona en tu celular"].map((t) => (
                   <View key={t} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     <Icono nombre="check" color={C.amarillo} tamano={16} />
                     <T style={{ color: C.grisMuyClaro, fontSize: 14 }}>{t}</T>

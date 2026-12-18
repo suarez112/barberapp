@@ -84,6 +84,18 @@ export const formatearFechaEnZona = (valor: string | null | undefined, zona: str
   return `${Number(p.day)} ${MESES[Number(p.month) - 1]} ${p.year} · ${p.hour}:${p.minute}`.replace(/ /g, " ");
 };
 
+// La tarifa inicial la crea el backend con vigente_desde = 2000-01-01T00:00:00Z (migración 039_tarifas)
+// para que rija desde siempre; en la zona de Bogotá esa fecha sale "31 dic 1999 · 19:00". Una tarifa
+// nueva nunca puede tener esa fecha (el backend rechaza fechas pasadas): se reconoce por ese instante.
+const INICIO_TARIFAS = Date.UTC(2000, 0, 1);
+
+export const esTarifaInicial = (vigenteDesde: string | null | undefined): boolean =>
+  !!vigenteDesde && new Date(vigenteDesde).getTime() === INICIO_TARIFAS;
+
+// "Rige desde" de una tarifa: la inicial dice "Desde el inicio"; las demás, su fecha en la zona
+export const textoRigeDesde = (vigenteDesde: string, zona: string): string =>
+  esTarifaInicial(vigenteDesde) ? "Desde el inicio" : formatearFechaEnZona(vigenteDesde, zona);
+
 // Lo que se escribe en el formulario de una tarifa nueva
 export type CamposTarifa = {
   primer: string;
