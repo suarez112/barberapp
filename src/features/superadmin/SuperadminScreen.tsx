@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { retirarColchon } from "../panel/atrasDelSistema";
 import LoginSuperadmin from "./LoginSuperadmin";
 import PanelSuperadmin from "./PanelSuperadmin";
 import { SesionSuperadmin } from "./api";
@@ -11,7 +12,16 @@ export default function SuperadminScreen() {
 
   if (!sesion) return <LoginSuperadmin onEntrar={setSesion} />;
   return (
-    <SuperadminProvider token={sesion.token} correo={sesion.superadmin.correo} onSalir={() => setSesion(null)}>
+    // Al cerrar sesión (a mano, por inactividad o vencida) se quita la entrada extra del
+    // historial que deja el panel para el botón atrás
+    <SuperadminProvider
+      token={sesion.token}
+      correo={sesion.superadmin.correo}
+      onSalir={() => {
+        void retirarColchon();
+        setSesion(null);
+      }}
+    >
       <PanelSuperadmin />
     </SuperadminProvider>
   );

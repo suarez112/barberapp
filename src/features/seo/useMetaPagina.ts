@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Platform } from "react-native";
-import { metaDeRuta, SITIO } from "./paginas";
+import { jsonLdDeRuta, metaDeRuta, SITIO } from "./paginas";
 
 // Busca la etiqueta (o la crea) y le pone el valor; null la quita
 function fijar(selector: string, crear: () => HTMLElement, atributo: string, valor: string | null) {
@@ -40,12 +40,31 @@ const canonica = (url: string | null) =>
     url,
   );
 
+const ID_JSON_LD = "agendality-json-ld";
+
+// Pone (o quita) el script JSON-LD; reutiliza el mismo elemento para no duplicarlo
+function jsonLd(texto: string | null) {
+  let el = document.head.querySelector<HTMLScriptElement>(`script#${ID_JSON_LD}`);
+  if (texto === null) {
+    el?.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement("script");
+    el.id = ID_JSON_LD;
+    el.type = "application/ld+json";
+    document.head.appendChild(el);
+  }
+  el.textContent = texto;
+}
+
 // Solo web: título, descripción, dirección oficial, noindex y vista previa de la ruta actual.
 // Cambia las etiquetas que ya trae public/index.html en vez de duplicarlas.
 export function useMetaPagina(ruta: string, codigo?: string | null) {
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     const datos = metaDeRuta(ruta, codigo);
+    jsonLd(jsonLdDeRuta(ruta));
     // Ruta desconocida (página no encontrada): su pantalla pone el título; no se indexa
     if (!datos) {
       canonica(null);

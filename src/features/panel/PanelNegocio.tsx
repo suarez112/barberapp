@@ -100,7 +100,6 @@ export default function PanelNegocio({
   const modo = useModoPanel();
   const { empresa, barberos } = useNegocio();
   const cerrarSesion = useCerrarSesion();
-  const salir = useSalirDelPanel();
   const { cargando, error, inactivo, recargar } = useCargarPanel(
     personal.token,
   );
@@ -211,6 +210,11 @@ export default function PanelNegocio({
   const activa: PestanaPanel = pestanas.some((p) => p.id === pestana)
     ? pestana
     : "AGENDAMIENTOS";
+  // Atrás: desde otra pestaña vuelve a la agenda; en la agenda pide cerrar sesión
+  const salir = useSalirDelPanel({
+    enInicial: activa === "AGENDAMIENTOS",
+    irAInicial: () => setPestana("AGENDAMIENTOS"),
+  });
 
   const irA = (destino: DestinoGuia) => {
     if (destino === "SERVICIOS") {

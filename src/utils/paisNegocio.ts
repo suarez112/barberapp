@@ -49,6 +49,12 @@ export const usaListaOficial = (pais: string) => pais === "CO" || pais === "VE";
 export const centroMapa = (pais: string): CentroMapa =>
   (PAISES_NEGOCIO.find((p) => p.codigo === pais) ?? PAISES_NEGOCIO[0]).centroMapa;
 
+// Ejemplo (placeholder) del buscador de clientes. El backend busca los dígitos escritos dentro del
+// teléfono guardado en E.164 (+57 300…, +58 414…), por eso el de Venezuela va sin el 0 inicial:
+// "0414 123" no encontraría a nadie. Otro país: un ejemplo sin indicativo ni prefijo de un país.
+export const ejemploBusquedaCliente = (pais: string) =>
+  pais === "CO" ? "ej: Juan o 300 123" : pais === "VE" ? "ej: Juan o 414 123" : "ej: Juan o 123";
+
 export const nombrePaisNegocio = (pais: string) =>
   PAISES_NEGOCIO.find((p) => p.codigo === pais)?.nombre ?? pais;
 

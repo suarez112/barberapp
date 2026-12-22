@@ -1,4 +1,4 @@
-import { ComponentRef, ReactNode, Ref, useImperativeHandle, useRef, useState } from "react";
+import { ComponentRef, ReactNode, Ref, useId, useImperativeHandle, useRef, useState } from "react";
 import {
   Platform,
   StyleProp,
@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useRegistroError } from "@/hooks/useFocoError";
 import { useAppTheme } from "../../theme/ThemeProvider";
+import { atributosError, idMensajeError } from "./errorAccesible";
 
 // Referencia al TextInput de un campo (ej. para enfocarlo con .focus())
 export type RefCampo = Ref<ComponentRef<typeof TextInput>>;
@@ -79,6 +80,8 @@ export default function CampoTexto({
   useRegistroError(refInterna, error);
   // inputRef (si lo pasan) recibe el mismo TextInput
   useImperativeHandle(inputRef, () => refInterna.current as ComponentRef<typeof TextInput>, []);
+  // Id estable del mensaje de error: el campo lo anuncia como su descripción (solo con error)
+  const idError = idMensajeError(useId());
   // Android pone el cursor al inicio del placeholder aunque esté centrado:
   // mientras se escribe en un campo centrado vacío, el ejemplo se oculta
   const ocultarEjemplo = centrado && enfocado && !props.value;
@@ -121,6 +124,7 @@ export default function CampoTexto({
           accessibilityHint={hint || undefined}
           accessibilityState={{ disabled: !editable }}
           aria-invalid={Boolean(error)}
+          {...atributosError(idError, error)}
           inputMode={props.inputMode ?? inferirInputMode(props.keyboardType)}
           placeholderTextColor={colors.textSecondary}
           editable={editable}
@@ -148,6 +152,7 @@ export default function CampoTexto({
       </View>
       {error ? (
         <Text
+          nativeID={idError}
           accessibilityLiveRegion="polite"
           style={[styles.error, { color: colors.error }]}
         >

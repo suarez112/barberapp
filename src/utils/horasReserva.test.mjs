@@ -1,8 +1,7 @@
-// Pruebas de la regla de horas de reserva (copia de calcularHoras y bloqueoSigueLasHoras del backend)
+// Pruebas de la regla de horas de reserva (copia de calcularHoras del backend)
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  bloqueoSigueLasHoras,
   calcularHoras,
   enMalla,
   filasDeBloqueos,
@@ -57,17 +56,6 @@ test("enMalla: apertura + k × intervalo", () => {
   assert.equal(enMalla(m("10:00"), m("09:00"), 40), false);
   assert.equal(enMalla(m("08:55"), m("08:15"), 40), true);
   assert.equal(enMalla(m("08:00"), m("08:15"), 40), false);
-});
-
-test("bloqueo: sigue la malla de la apertura o queda pegado a una cita o al cierre", () => {
-  const dia = { apertura: m("09:00"), cierre: m("18:00"), intervalo: 40, ocupados: [] };
-  assert.equal(bloqueoSigueLasHoras(dia, m("09:40"), m("10:20")), true);
-  // La regla vieja (desde la medianoche) daba 9:20 y 10:00: ya no valen
-  assert.equal(bloqueoSigueLasHoras(dia, m("09:20"), m("10:00")), false);
-  assert.equal(bloqueoSigueLasHoras(dia, m("17:40"), m("18:00")), true);
-  const conCita = { ...dia, ocupados: [{ inicio: m("10:20"), fin: m("10:50") }] };
-  assert.equal(bloqueoSigueLasHoras(conCita, m("10:50"), m("11:00")), true);
-  assert.equal(bloqueoSigueLasHoras(conCita, m("09:40"), m("10:20")), true);
 });
 
 test("filas de Bloqueos: con 40 min y apertura 9:00 ya no salen 9:20 ni 10:00", () => {

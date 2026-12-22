@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
 import { IdPlanEquipo } from "@/features/cuenta/api";
 import { nivelPara, precioPara, textoDescuentoAnual } from "@/features/planes/cobro";
 import type { usePlanes } from "@/features/planes/usePlanes";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import {
   BotonLanding,
   CajaIcono,
@@ -25,7 +25,7 @@ import {
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
 
 const NIVELES: { id: IdPlanEquipo; icono: NombreIcono; texto: string }[] = [
-  { id: "emprendedor", icono: "persona", texto: "Agenda en línea, recordatorios, enlace y QR, cartera y reportes básicos." },
+  { id: "emprendedor", icono: "persona", texto: "Agenda en línea, recordatorios de cita para clientes con cuenta, notificaciones, enlace y QR, cartera y reportes básicos." },
   { id: "equipo", icono: "equipo", texto: "Todo lo anterior, más agenda por profesional, permisos y comisiones." },
   {
     id: "pro",
@@ -50,8 +50,8 @@ export default function SeccionPlanes({ hrefRegistro, carga }: Props) {
     <Seccion id="planes">
       <EncabezadoSeccion
         etiqueta="Precios claros"
-        titulo="Pagas solo por los profesionales que usas"
-        texto="Sin contratos ni costos ocultos. Prueba todo gratis durante 15 días, sin tarjeta."
+        titulo="Pagas solo por los profesionales que atienden clientes"
+        texto="Sin contratos ni costos ocultos. Prueba todo gratis durante 15 días, sin tarjeta. Si administras y no atiendes, tu cuenta no se cobra."
       />
       {!planes ? (
         <View style={{ alignItems: "flex-start", gap: 8 }}>

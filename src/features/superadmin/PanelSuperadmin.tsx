@@ -6,6 +6,7 @@ import { useAppTheme } from "@/theme/ThemeProvider";
 import { avisar, confirmar } from "@/utils/dialogos";
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useState } from "react";
+import { useAtrasDelPanel } from "../panel/useAtrasDelPanel";
 import {
   ScrollView,
   StyleSheet,
@@ -128,6 +129,15 @@ export default function PanelSuperadmin() {
     setSeccion("negocios");
   };
 
+  // Atrás: cierra el detalle del negocio, luego vuelve a Inicio y en Inicio pide cerrar sesión
+  useAtrasDelPanel({
+    internoAbierto: seccion === "negocios" && negocioAbierto !== null,
+    cerrarInterno: () => setNegocioAbierto(null),
+    enInicial: seccion === "inicio",
+    irAInicial: () => irA("inicio"),
+    preguntarSalir: cerrarSesion,
+  });
+
   const verPorVencer = () => {
     irA("negocios");
     setFiltroNegocios("por_vencer");
@@ -154,7 +164,7 @@ export default function PanelSuperadmin() {
           <InicioSuperadmin onVerNegocio={verNegocio} onVerPorVencer={verPorVencer} onVerPqrs={verPqrs} />
         )}
         {seccion === "negocios" && (
-          <NegociosSuperadmin idInicial={negocioAbierto} estadoInicial={filtroNegocios} />
+          <NegociosSuperadmin abierto={negocioAbierto} onAbrir={setNegocioAbierto} estadoInicial={filtroNegocios} />
         )}
         {seccion === "pagos" && <PagosSuperadmin />}
         {seccion === "precios" && <PreciosSuperadmin />}

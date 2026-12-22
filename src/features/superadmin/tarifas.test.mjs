@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   descuentoAPorcentaje,
+  esTarifaInicial,
   fechaHoraAIso,
   formatearFechaEnZona,
   porcentajeADescuento,
+  textoRigeDesde,
   validarTarifa,
 } from "./tarifas.ts";
 
@@ -59,6 +61,28 @@ test("fechas del backend se muestran en su zona", () => {
   assert.equal(formatearFechaEnZona("2027-01-01T00:00:00-05:00", "America/Bogota"), "1 ene 2027 · 00:00");
   assert.equal(formatearFechaEnZona("2027-01-01T05:00:00Z", "America/Bogota"), "1 ene 2027 · 00:00");
   assert.equal(formatearFechaEnZona(null, "America/Bogota"), "—");
+});
+
+test("la tarifa inicial (2000-01-01T00:00:00Z) rige desde el inicio", () => {
+  // Así la envía el backend: en la zona de la plataforma
+  assert.equal(textoRigeDesde("1999-12-31T19:00:00-05:00", "America/Bogota"), "Desde el inicio");
+  assert.equal(textoRigeDesde("2000-01-01T00:00:00Z", "America/Bogota"), "Desde el inicio");
+  assert.equal(esTarifaInicial("2000-01-01T00:00:00.000Z"), true);
+});
+
+test("las demás tarifas siguen mostrando su fecha", () => {
+  // Igual que antes: la fecha formateada en la zona (con espacios que no parten la línea)
+  for (const v of ["2027-01-01T00:00:00-05:00", "2026-11-01T00:00:00-05:00"]) {
+    assert.equal(textoRigeDesde(v, "America/Bogota"), formatearFechaEnZona(v, "America/Bogota"));
+  }
+  assert.equal(textoRigeDesde("2027-01-01T00:00:00-05:00", "America/Bogota").replace(/ /g, " "), "1 ene 2027 · 00:00");
+  // Un minuto después del inicio ya no es la inicial
+  assert.equal(textoRigeDesde("1999-12-31T19:01:00-05:00", "America/Bogota").replace(/ /g, " "), "31 dic 1999 · 19:01");
+  // Medianoche del 1 de enero de 2000 en Bogotá es otro instante (05:00 UTC)
+  assert.equal(esTarifaInicial("2000-01-01T00:00:00-05:00"), false);
+  assert.equal(esTarifaInicial(""), false);
+  assert.equal(esTarifaInicial(null), false);
+  assert.equal(esTarifaInicial("no es fecha"), false);
 });
 
 const base = {

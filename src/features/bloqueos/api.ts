@@ -15,11 +15,20 @@ export type Bloqueo = {
   horaInicio: string; // "12:00"
   horaFin: string; // "13:00"
   motivo: string | null;
+  // Opciones de "Bloquear horas" (false en los demás bloqueos)
+  ofertaDesdeFin?: boolean;
+  permiteCruce?: boolean;
 };
 
 // Uno de los dos: diaSemana (cada semana) o fecha (solo ese día).
-// Con todoElDia el backend ignora las horas.
-export type NuevoBloqueo = { barberoId: string; motivo?: string | null } & (
+// Con todoElDia el backend ignora las horas. ofertaDesdeFin y permiteCruce solo los envía
+// "Bloquear horas"; si faltan, el backend los deja en false.
+export type NuevoBloqueo = {
+  barberoId: string;
+  motivo?: string | null;
+  ofertaDesdeFin?: boolean;
+  permiteCruce?: boolean;
+} & (
   | { diaSemana: number; fecha?: never }
   | { fecha: string; diaSemana?: never }
 ) &

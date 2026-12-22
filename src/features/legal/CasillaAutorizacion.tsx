@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ComponentRef, useRef, useState } from "react";
+import { ComponentRef, useId, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { atributosError, idMensajeError } from "@/components/ui/errorAccesible";
 import Tocable from "@/components/ui/Tocable";
 import { useRegistroError } from "@/hooks/useFocoError";
 import { useAppTheme } from "@/theme/ThemeProvider";
@@ -24,6 +25,8 @@ export default function CasillaAutorizacion({ aceptada, onCambiar, error }: Prop
   // Sin marcar al enviar, el formulario lleva el foco a la casilla (hooks/useFocoError)
   const refCasilla = useRef<ComponentRef<typeof View>>(null);
   useRegistroError(refCasilla, error);
+  // Id estable del mensaje de error: la casilla lo anuncia como su descripción (solo con error)
+  const idError = idMensajeError(useId());
 
   const enlace = (texto: string, tipo: TipoDocumento) => (
     <Text
@@ -43,6 +46,7 @@ export default function CasillaAutorizacion({ aceptada, onCambiar, error }: Prop
           ref={refCasilla}
           accessibilityRole="checkbox"
           aria-invalid={Boolean(error)}
+          {...atributosError(idError, error)}
           accessibilityState={{ checked: aceptada }}
           accessibilityLabel="Autorizo el tratamiento de mis datos personales y acepto los Términos y Condiciones"
           accessibilityHint={[error ? `Error: ${error}` : null, "Toca para marcar o desmarcar"]
@@ -67,7 +71,7 @@ export default function CasillaAutorizacion({ aceptada, onCambiar, error }: Prop
         </Text>
       </View>
       {error ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>
+        <Text nativeID={idError} accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>
           {error}
         </Text>
       ) : null}
