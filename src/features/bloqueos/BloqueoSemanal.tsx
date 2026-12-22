@@ -22,7 +22,7 @@ import { fechaISO, MESES_CORTOS } from "@/utils/fechas";
 import { filasDeBloqueos, tramoAlTocar } from "@/utils/horasReserva";
 import { hoyEn } from "@/utils/zonaHoraria";
 import { Ionicons } from "@expo/vector-icons";
-import { ComponentProps, useEffect, useState } from "react";
+import { ComponentProps, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -45,7 +45,12 @@ import {
 } from "./api";
 import { lunesDeFecha } from "./semana";
 import { decidirToqueCelda } from "./toqueCelda";
-import { datosPorDia, marcaOpciones, OpcionesBloqueo, ResultadoDia } from "./variosDias";
+import {
+  datosPorDia,
+  marcaOpciones,
+  OpcionesBloqueo,
+  ResultadoDia,
+} from "./variosDias";
 
 // Casillas de al menos 44 x 44 px (mínimo táctil), separadas MARGEN_CASILLA por lado
 const LADO_CASILLA = 44;
@@ -82,6 +87,8 @@ type EstiloCelda = {
   texto: string;
   simbolo: Icono;
 };
+type ParteCelda = { desde: number; hasta: number; estilo: EstiloCelda };
+
 const SOLO_ESE_DIA: EstiloCelda = {
   fondo: COLORES.rojo,
   borde: COLORES_BLOQUEOS.soloEseDiaBorde,
@@ -146,9 +153,9 @@ const tramo = (b: Bloqueo) =>
   b.todoElDia
     ? DIA_COMPLETO
     : {
-      ini: horario24AMinutos(b.horaInicio),
-      fin: horario24AMinutos(b.horaFin),
-    };
+        ini: horario24AMinutos(b.horaInicio),
+        fin: horario24AMinutos(b.horaFin),
+      };
 
 const textoHoras = (b: Bloqueo) =>
   b.todoElDia
@@ -198,6 +205,7 @@ export default function BloqueoSemanal({
   // Bloqueos que se están liberando: se muestran libres mientras responde el servidor
   const [liberando, setLiberando] = useState<Set<string>>(new Set());
   const [horasAbierto, setHorasAbierto] = useState(false);
+  const versionBloqueos = useRef(0);
 
   const zonaNegocio = useNegocio().empresa?.zonaHoraria;
   // La semana se ancla a la fecha del negocio, no a la del dispositivo
@@ -221,23 +229,39 @@ export default function BloqueoSemanal({
   const desdeSemana = primero.fecha;
   const hastaSemana = ultimo.fecha;
 
+  const reemplazarProvisional = (id: string, real: Bloqueo) => {
+    versionBloqueos.current += 1;
+    setBloqueos((prev) => {
+      const lista = prev ?? [];
+      const sinDuplicado = lista.filter((b) => b.id !== real.id);
+      return sinDuplicado.some((b) => b.id === id)
+        ? sinDuplicado.map((b) => (b.id === id ? real : b))
+        : [...sinDuplicado, real];
+    });
+  };
+
   // Bloqueos y citas de la semana mostrada. quitarTemporal: los bloqueos provisionales que ya
   // respondió el servidor. Los demás provisionales (aún guardándose) se conservan para que
-  // no parpadeen.
-  const traer = (quitarTemporal?: string | string[]) =>
-    obtenerCalendarioBloqueos(
+  // no parpadeen. Las respuestas anteriores a un cambio o lectura más reciente se ignoran.
+  const traer = (quitarTemporal?: string | string[]) => {
+    const version = ++versionBloqueos.current;
+    return obtenerCalendarioBloqueos(
       token,
       desdeSemana,
       hastaSemana,
       profesional.id,
     ).then((r) => {
+      if (version !== versionBloqueos.current) return;
       setPaso(r.intervaloMinutos || PASO_POR_DEFECTO);
       setCitasSemana(r.citas.filter((c) => c.barberoId === profesional.id));
       setBloqueos((prev) => [
         ...r.bloqueos.filter((b) => b.barberoId === profesional.id),
-        ...(prev ?? []).filter((b) => esTemporal(b) && ![quitarTemporal ?? []].flat().includes(b.id)),
+        ...(prev ?? []).filter(
+          (b) => esTemporal(b) && ![quitarTemporal ?? []].flat().includes(b.id),
+        ),
       ]);
     });
+  };
 
   // Con aviso si falla; lo que ya se veía se queda
   const cargar = (quitarTemporal?: string | string[]) =>
@@ -281,7 +305,10 @@ export default function BloqueoSemanal({
     const h = horarioDe(d);
     return h ? [{ inicio: h.ini, fin: h.fin }] : [];
   });
-  const filas = filasDeBloqueos(horariosAbiertos, paso).map((f) => ({ ini: f.inicio, fin: f.fin }));
+  const filas = filasDeBloqueos(horariosAbiertos, paso).map((f) => ({
+    ini: f.inicio,
+    fin: f.fin,
+  }));
   // La casilla debe empezar dentro del horario de ese día (si el cierre cae a mitad de
   // una casilla, el bloqueo llega hasta el cierre: ver finDe)
   const abiertoEn = (diaSemana: number, ini: number) => {
@@ -319,7 +346,11 @@ export default function BloqueoSemanal({
 
   // Parte de la casilla [ini, fin) que ocupan unos tramos (citas o bloqueos): de 0 a 1, con dónde
   // empieza y dónde termina. null si ninguno la toca.
-  const cobertura = (tramos: { ini: number; fin: number }[], ini: number, fin: number) => {
+  const cobertura = (
+    tramos: { ini: number; fin: number }[],
+    ini: number,
+    fin: number,
+  ) => {
     let desde = fin;
     let hasta = ini;
     for (const { ini: ci, fin: cf } of tramos) {
@@ -338,11 +369,15 @@ export default function BloqueoSemanal({
     cobertura(
       citasSemana
         .filter((c) => c.fecha === fecha)
-        .map((c) => ({ ini: horario24AMinutos(c.horaInicio), fin: horario24AMinutos(c.horaFin) })),
+        .map((c) => ({
+          ini: horario24AMinutos(c.horaInicio),
+          fin: horario24AMinutos(c.horaFin),
+        })),
       ini,
       fin,
     );
-  const llena = (c: { desde: number; hasta: number }) => c.desde <= 0.01 && c.hasta >= 0.99;
+  const llena = (c: { desde: number; hasta: number }) =>
+    c.desde <= 0.01 && c.hasta >= 0.99;
   const hayCita = (fecha: string, ini: number, fin: number) =>
     coberturaCita(fecha, ini, fin) !== null;
 
@@ -372,9 +407,7 @@ export default function BloqueoSemanal({
     setBloqueos((prev) => [...(prev ?? []), provisional]);
     try {
       const creado = await crearBloqueo(token, datos);
-      setBloqueos((prev) =>
-        (prev ?? []).map((b) => (b.id === provisional.id ? creado : b)),
-      );
+      reemplazarProvisional(provisional.id, creado);
     } catch (e) {
       setBloqueos((prev) =>
         (prev ?? []).filter((b) => b.id !== provisional.id),
@@ -431,14 +464,20 @@ export default function BloqueoSemanal({
     const ini = fila.ini;
     const fin = finDe(dia.diaSemana, fila);
     const horarioDia = horarioDe(dia.diaSemana);
-    const diaTramo = horarioDia && { inicio: horarioDia.ini, fin: horarioDia.fin };
+    const diaTramo = horarioDia && {
+      inicio: horarioDia.ini,
+      fin: horarioDia.fin,
+    };
     // "Solo ese día" puede quedar pegado a una cita (empieza cuando termina o termina cuando empieza);
     // "Cada semana" no, porque las citas cambian de una semana a otra
     const citasDia =
       modo === "fecha"
         ? citasSemana
-          .filter((c) => c.fecha === dia.fecha)
-          .map((c) => ({ inicio: horario24AMinutos(c.horaInicio), fin: horario24AMinutos(c.horaFin) }))
+            .filter((c) => c.fecha === dia.fecha)
+            .map((c) => ({
+              inicio: horario24AMinutos(c.horaInicio),
+              fin: horario24AMinutos(c.horaFin),
+            }))
         : [];
     const toque = decidirToqueCelda<Bloqueo>({
       fila: { ini, fin },
@@ -471,7 +510,10 @@ export default function BloqueoSemanal({
         avisar("Ese día ya pasó", "Solo puedes bloquear desde hoy en adelante.");
         return;
       case "crear": {
-        const horas = { horaInicio: minutosA24(toque.inicio), horaFin: minutosA24(toque.fin) };
+        const horas = {
+          horaInicio: minutosA24(toque.inicio),
+          horaFin: minutosA24(toque.fin),
+        };
         crear(
           modo === "fecha"
             ? { barberoId: profesional.id, fecha: dia.fecha, ...horas }
@@ -497,12 +539,12 @@ export default function BloqueoSemanal({
       modo === "fecha"
         ? citasSemana.some((c) => c.fecha === dia.fecha)
         : citasAgenda.some(
-          (c) =>
-            c.barberoId === profesional.id &&
-            c.estado === "CONFIRMADA" &&
-            c.fecha >= hoy &&
-            diaSemanaDe(c.fecha) === dia.diaSemana,
-        );
+            (c) =>
+              c.barberoId === profesional.id &&
+              c.estado === "CONFIRMADA" &&
+              c.fecha >= hoy &&
+              diaSemanaDe(c.fecha) === dia.diaSemana,
+          );
     if (conCitas) {
       avisar(
         "Ese día tiene citas",
@@ -523,10 +565,10 @@ export default function BloqueoSemanal({
       modo === "fecha"
         ? { barberoId: profesional.id, fecha: dia.fecha, todoElDia: true }
         : {
-          barberoId: profesional.id,
-          diaSemana: dia.diaSemana,
-          todoElDia: true,
-        },
+            barberoId: profesional.id,
+            diaSemana: dia.diaSemana,
+            todoElDia: true,
+          },
     );
   };
 
@@ -538,19 +580,19 @@ export default function BloqueoSemanal({
     return [
       modo === "fecha"
         ? {
-          clave: d.fecha,
-          diaSemana: d.diaSemana,
-          etiqueta: fechaCorta(d.fecha),
-          corta: `${NOMBRE_CORTO[d.diaSemana]} ${d.num}`,
-          horario: h,
-        }
+            clave: d.fecha,
+            diaSemana: d.diaSemana,
+            etiqueta: fechaCorta(d.fecha),
+            corta: `${NOMBRE_CORTO[d.diaSemana]} ${d.num}`,
+            horario: h,
+          }
         : {
-          clave: String(d.diaSemana),
-          diaSemana: d.diaSemana,
-          etiqueta: `Todos los ${DIAS_LARGOS[d.diaSemana]}`,
-          corta: NOMBRE_CORTO[d.diaSemana],
-          horario: h,
-        },
+            clave: String(d.diaSemana),
+            diaSemana: d.diaSemana,
+            etiqueta: `Todos los ${DIAS_LARGOS[d.diaSemana]}`,
+            corta: NOMBRE_CORTO[d.diaSemana],
+            horario: h,
+          },
     ];
   });
 
@@ -575,12 +617,12 @@ export default function BloqueoSemanal({
       },
       opciones,
     ).map((l) => ({ dia: l.dia, datos: l.datos as NuevoBloqueo }));
-    const provisionales = lista.map((l) => bloqueoTemporal(l.datos, profesional.nombre));
+    const provisionales = lista.map((l) =>
+      bloqueoTemporal(l.datos, profesional.nombre),
+    );
     setBloqueos((prev) => [...(prev ?? []), ...provisionales]);
     const quitarProvisional = (id: string) =>
       setBloqueos((prev) => (prev ?? []).filter((b) => b.id !== id));
-    const reemplazarProvisional = (id: string, real: Bloqueo) =>
-      setBloqueos((prev) => (prev ?? []).map((b) => (b.id === id ? real : b)));
     const resultados: ResultadoDia[] = [];
     for (let i = 0; i < lista.length; i++) {
       const { dia, datos } = lista[i];
@@ -595,8 +637,16 @@ export default function BloqueoSemanal({
           titulo: "No se pudo bloquear",
           porDefecto: "Intenta de nuevo.",
         });
-        resultados.push({ clave: dia.clave, etiqueta: dia.etiqueta, ok: false, mensaje });
-        if (e instanceof ApiError && (e.status === 401 || esFuncionNoIncluida(e))) {
+        resultados.push({
+          clave: dia.clave,
+          etiqueta: dia.etiqueta,
+          ok: false,
+          mensaje,
+        });
+        if (
+          e instanceof ApiError &&
+          (e.status === 401 || esFuncionNoIncluida(e))
+        ) {
           avisarError(e, { titulo: "No se pudo bloquear" });
           for (let j = i + 1; j < lista.length; j++) {
             quitarProvisional(provisionales[j].id);
@@ -628,12 +678,12 @@ export default function BloqueoSemanal({
       return orden || a.horaInicio.localeCompare(b.horaInicio);
     });
 
-  // Estado de una casilla: el bloqueo de ese día, luego el semanal, con la parte de la casilla que
-  // cubren (un bloqueo de rango libre puede cubrir solo una parte). La cita se dibuja encima, solo
-  // en la parte de la casilla que ocupa (ver coberturaCita)
-  type ParteCelda = { desde: number; hasta: number; estilo: EstiloCelda };
-
-  const intervalosEn = (tramos: { ini: number; fin: number }[], ini: number, fin: number) => {
+  // Recorta tramos a [ini, fin) y fusiona solo los que se solapan o se tocan
+  const intervalosEn = (
+    tramos: { ini: number; fin: number }[],
+    ini: number,
+    fin: number,
+  ) => {
     const recortados = tramos
       .map((t) => ({ ini: Math.max(t.ini, ini), fin: Math.min(t.fin, fin) }))
       .filter((t) => t.fin > t.ini)
@@ -664,7 +714,13 @@ export default function BloqueoSemanal({
     return resto;
   };
 
-  const partesCelda = (dia: DiaTabla, ini: number, fin: number): ParteCelda[] => {
+  // Estado de una casilla: cada tramo se pinta por separado; el de fecha solo reemplaza al
+  // semanal donde se solapan. La cita se dibuja encima, solo en la parte que ocupa.
+  const partesCelda = (
+    dia: DiaTabla,
+    ini: number,
+    fin: number,
+  ): ParteCelda[] => {
     const fecha = intervalosEn(delDia(dia, "fecha").map(tramo), ini, fin);
     const semanal = restarIntervalos(
       intervalosEn(delDia(dia, "semanal").map(tramo), ini, fin),
@@ -672,11 +728,18 @@ export default function BloqueoSemanal({
     );
     const largo = fin - ini;
     return [
-      ...semanal.map((t) => ({ desde: (t.ini - ini) / largo, hasta: (t.fin - ini) / largo, estilo: CADA_SEMANA })),
-      ...fecha.map((t) => ({ desde: (t.ini - ini) / largo, hasta: (t.fin - ini) / largo, estilo: SOLO_ESE_DIA })),
+      ...semanal.map((t) => ({
+        desde: (t.ini - ini) / largo,
+        hasta: (t.fin - ini) / largo,
+        estilo: CADA_SEMANA,
+      })),
+      ...fecha.map((t) => ({
+        desde: (t.ini - ini) / largo,
+        hasta: (t.fin - ini) / largo,
+        estilo: SOLO_ESE_DIA,
+      })),
     ].sort((a, b) => a.desde - b.desde);
   };
-
 
   const estadoDia = (dia: DiaTabla) =>
     buscarDiaCompleto(dia, "fecha")
@@ -699,8 +762,8 @@ export default function BloqueoSemanal({
               ? "Solo ese día: aplica únicamente a esa fecha."
               : "Cada semana: se repite todas las semanas ese día."}{" "}
             Toca una casilla (o un día) para bloquearla o liberarla. Para horas
-            exactas, usa &quot;Bloquear horas&quot;. Pintada a medias: bloqueo parcial.
-            &quot;—&quot; y &quot;Cerrado&quot;: fuera del horario.
+            exactas, usa &quot;Bloquear horas&quot;. Pintada a medias: bloqueo
+            parcial. &quot;—&quot; y &quot;Cerrado&quot;: fuera del horario.
           </Text>
           <Boton
             titulo="BLOQUEAR HORAS"
@@ -877,13 +940,22 @@ export default function BloqueoSemanal({
                       {dias.map((d) => {
                         const fin = finDe(d.diaSemana, fila);
                         const partes = partesCelda(d, ini, fin);
-                        const primeraParte = partes.find((p) => p.estilo === SOLO_ESE_DIA) ?? partes[0] ?? null;
+                        const primeraParte =
+                          partes.find((p) => p.estilo === SOLO_ESE_DIA) ??
+                          partes[0] ??
+                          null;
                         const bloqueo = primeraParte?.estilo ?? null;
-                        const bloqueoEnParte = partes.length > 0 && !(partes.length === 1 && llena(partes[0]));
+                        const bloqueoEnParte =
+                          partes.length > 0 &&
+                          !(partes.length === 1 && llena(partes[0]));
                         const cita = coberturaCita(d.fecha, ini, fin);
                         const completa = !!cita && llena(cita);
                         // Una cita o un bloqueo que llena la casilla la pinta toda; si no, solo su parte
-                        const estilo = completa ? CON_CITA : bloqueoEnParte ? null : bloqueo;
+                        const estilo = completa
+                          ? CON_CITA
+                          : bloqueoEnParte
+                            ? null
+                            : bloqueo;
                         const abierto = abiertoEn(d.diaSemana, ini);
                         const guardando = guardandoEn(d, ini, fin);
                         const pasado = modo === "fecha" && d.fecha < hoy;
@@ -903,32 +975,34 @@ export default function BloqueoSemanal({
                               {
                                 backgroundColor: estilo?.fondo ?? LIBRE.fondo,
                                 // Bloqueada a medias: el borde del bloqueo avisa que tiene uno
-                                borderColor: estilo?.borde ?? bloqueo?.borde ?? LIBRE.borde,
+                                borderColor:
+                                  estilo?.borde ??
+                                  bloqueo?.borde ??
+                                  LIBRE.borde,
                               },
                               (!abierto || d.fecha < hoy) && s.apagado,
                               !abierto &&
-                              !estilo &&
-                              !bloqueo &&
-                              !cita && { backgroundColor: "transparent" },
+                                !estilo &&
+                                !bloqueo &&
+                                !cita && { backgroundColor: "transparent" },
                             ]}
                           >
                             {bloqueoEnParte && !completa
                               ? partes.map((p, idx) => (
-                                <View
-                                  key={`${p.estilo.simbolo}-${idx}`}
-                                  pointerEvents="none"
-                                  style={[
-                                    s.parteCita,
-                                    {
-                                      top: `${p.desde * 100}%`,
-                                      height: `${(p.hasta - p.desde) * 100}%`,
-                                      backgroundColor: p.estilo.fondo,
-                                    },
-                                  ]}
-                                />
-                              ))
+                                  <View
+                                    key={`${p.estilo.simbolo}-${idx}`}
+                                    pointerEvents="none"
+                                    style={[
+                                      s.parteCita,
+                                      {
+                                        top: `${p.desde * 100}%`,
+                                        height: `${(p.hasta - p.desde) * 100}%`,
+                                        backgroundColor: p.estilo.fondo,
+                                      },
+                                    ]}
+                                  />
+                                ))
                               : null}
-
                             {cita && !completa ? (
                               <View
                                 pointerEvents="none"
@@ -1041,7 +1115,10 @@ export default function BloqueoSemanal({
             · {textoHoras(b)}
             {b.motivo ? ` · ${b.motivo}` : ""}
             {marcaOpciones(b) ? (
-              <Text style={{ color: colors.textSecondary }}> · {marcaOpciones(b)}</Text>
+              <Text style={{ color: colors.textSecondary }}>
+                {" "}
+                · {marcaOpciones(b)}
+              </Text>
             ) : null}
           </Text>
           {esAdmin ? (
